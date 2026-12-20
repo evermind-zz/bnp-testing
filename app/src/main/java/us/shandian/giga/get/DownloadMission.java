@@ -839,18 +839,25 @@ public class DownloadMission extends Mission {
         //      the user is spamming start/pause buttons
         //      start() method called quickly after pause()
 
-        for (Thread thread : threads) {
-            if (!thread.isAlive() || thread == Thread.currentThread()) continue;
-            thread.interrupt();
+        if (threads != null) {
+            for (Thread thread : threads) {
+                if (thread == null || !thread.isAlive()
+                        || thread == Thread.currentThread()) {
+                    continue;
+                }
+                thread.interrupt();
+            }
         }
 
         try {
-            for (Thread thread : threads) {
-                if (!thread.isAlive()) continue;
-                if (DEBUG) {
-                    Log.w(TAG, "thread alive: " + thread.getName());
+            if (threads != null) {
+                for (Thread thread : threads) {
+                    if (thread == null || !thread.isAlive()) continue;
+                    if (DEBUG) {
+                        Log.w(TAG, "thread alive: " + thread.getName());
+                    }
+                    if (millis > 0) thread.join(millis);
                 }
-                if (millis > 0) thread.join(millis);
             }
         } catch (InterruptedException e) {
             throw new RuntimeException("A download thread is still running", e);

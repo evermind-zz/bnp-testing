@@ -271,6 +271,10 @@ public class MissionAdapter extends BraveMissionAdapter implements Handler.Callb
             h.progress.setProgress(progress);
         }
 
+        if (mission.psDegradedMessage != null && !hasError) {
+            h.status.append(" · " + mission.psDegradedMessage);
+        }
+
         @StringRes int state;
         String sizeStr = Utility.formatBytes(length).concat("  ");
 
