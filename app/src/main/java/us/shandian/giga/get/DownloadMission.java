@@ -155,6 +155,13 @@ public class DownloadMission extends Mission {
     public int errCode = ERROR_NOTHING;
     public Exception errObject = null;
 
+    /**
+     * Degraded post-processing outcome: the download succeeded but
+     * post-processing was incomplete (for example a SponsorCut validation
+     * rejection kept the original file). {@code null} on clean completion.
+     */
+    public String psDegradedMessage;
+
     public transient Handler mHandler;
     private transient boolean[] blockAcquired;
 
@@ -564,6 +571,7 @@ public class DownloadMission extends Mission {
         length = 0;
         errCode = errorCode;
         errObject = null;
+        psDegradedMessage = null;
         unknownLength = false;
         threads = new Thread[0];
         fallbackResumeOffset = 0;
@@ -706,6 +714,7 @@ public class DownloadMission extends Mission {
     private void doPostprocessing() {
         errCode = ERROR_NOTHING;
         errObject = null;
+        psDegradedMessage = null;
         Thread thread = Thread.currentThread();
 
         notifyPostProcessing(1);
