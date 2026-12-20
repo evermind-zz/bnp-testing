@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" translatable="false">
+
+    <!-- MuxCut -->
+    <string name="muxcut_api_url_key" translatable="false">muxcut_api_url</string>
+    <string name="muxcut_website_key" translatable="false">muxcut_website</string>
+</resources>
