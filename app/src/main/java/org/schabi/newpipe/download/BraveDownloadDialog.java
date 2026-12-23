@@ -51,7 +51,11 @@ public abstract class BraveDownloadDialog extends DialogFragment {
     private final Runnable segmentFetchTicker = new Runnable() {
         @Override
         public void run() {
-            if (!segmentFetchRunning || segmentFetchBinding == null) {
+            if (!segmentFetchRunning || segmentFetchBinding == null
+                    || !isAdded() || getContext() == null) {
+                segmentFetchRunning = false;
+                segmentFetchHandler.removeCallbacks(this);
+                segmentFetchBinding = null;
                 return;
             }
 
@@ -159,13 +163,23 @@ public abstract class BraveDownloadDialog extends DialogFragment {
     private static final class SegmentFetchResult {
         final VideoSegment[] segments;
         final boolean muxCut;
+        final boolean success;
 
         SegmentFetchResult(
                 final VideoSegment[] segments,
                 final boolean muxCut
         ) {
+            this(segments, muxCut, true);
+        }
+
+        SegmentFetchResult(
+                final VideoSegment[] segments,
+                final boolean muxCut,
+                final boolean success
+        ) {
             this.segments = segments;
             this.muxCut = muxCut;
+            this.success = success;
         }
     }
 
@@ -200,7 +214,7 @@ public abstract class BraveDownloadDialog extends DialogFragment {
             return new SegmentFetchResult(
                     converted.toArray(new VideoSegment[0]), true);
         } catch (final Exception ignored) {
-            return new SegmentFetchResult(new VideoSegment[0], true);
+            return new SegmentFetchResult(new VideoSegment[0], true, false);
         }
     }
 
@@ -212,7 +226,7 @@ public abstract class BraveDownloadDialog extends DialogFragment {
                     fetched == null ? new VideoSegment[0] : fetched,
                     false);
         } catch (final Exception ignored) {
-            return new SegmentFetchResult(new VideoSegment[0], false);
+            return new SegmentFetchResult(new VideoSegment[0], false, false);
         }
     }
 
@@ -223,6 +237,11 @@ public abstract class BraveDownloadDialog extends DialogFragment {
             final SegmentFetchResult result
     ) {
         stopSegmentFetching();
+
+        if (!result.success) {
+            applySegmentError(okButton, dialogBinding, result.muxCut);
+            return;
+        }
 
         final boolean usable = result.segments.length > 0;
         final int count = result.segments.length;
@@ -277,7 +296,7 @@ public abstract class BraveDownloadDialog extends DialogFragment {
         final String label = muxCut
                 ? getString(R.string.muxcut_cut_segments)
                 + "\n"
-                + getString(R.string.muxcut_zero_segments)
+                + getString(R.string.muxcut_service_starting)
                 : getString(R.string.sponsorblock_cut_segments)
                 + "\n"
                 + getString(R.string.sponsorblock_fetching_segments);
