@@ -312,9 +312,10 @@ public final class SponsorCutPostprocessing extends Postprocessing {
 
             final List<Interval> cuts = clampIntervals(sourceInfo.durationSeconds);
             final List<Interval> retained = retainedIntervals(cuts, sourceInfo.durationSeconds);
-            final double removedSeconds = cuts.stream()
-                    .mapToDouble(interval -> interval.endMs - interval.startMs)
-                    .sum() / 1000.0;
+            final long removedMillis = cuts.stream()
+                    .mapToLong(interval -> interval.endMs - interval.startMs)
+                    .sum();
+            final double removedSeconds = removedMillis / 1000.0;
 
             if (retained.isEmpty()) {
                 throw new SponsorCutException(
@@ -360,8 +361,9 @@ public final class SponsorCutPostprocessing extends Postprocessing {
             copyFileToStorage(mission, staged, true);
             mission.length = mission.storage.length();
             logDebug("Copied cleaned media: storageBytes=" + mission.storage.length());
-            showUserMessage(context, "SponsorCut applied: "
-                    + String.format(Locale.ROOT, "%.1f s", outputInfo.durationSeconds));
+            showUserMessage(context, context.getString(
+                    org.schabi.newpipe.R.string.sponsor_cut_removed_duration,
+                    formatHms(removedMillis)));
             mission.done = mission.length;
         } catch (IOException e) {
             if (cancelRequested) {
@@ -791,6 +793,17 @@ public final class SponsorCutPostprocessing extends Postprocessing {
 
     private static String seconds(final long milliseconds) {
         return String.format(Locale.US, "%.3f", milliseconds / 1000.0);
+    }
+
+    private static String formatHms(final long milliseconds) {
+        final long totalSeconds = milliseconds / 1000;
+        return String.format(
+                Locale.US,
+                "%02d:%02d:%02d",
+                totalSeconds / 3600,
+                (totalSeconds % 3600) / 60,
+                totalSeconds % 60
+        );
     }
 
     private static String normalizeCodec(final String codec) {
