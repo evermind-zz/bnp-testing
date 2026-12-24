@@ -439,7 +439,7 @@ public class MediaSourceManager {
                                                     + getCacheExpirationMillis(serviceId);
                                             try {
                                                 stream.setVideoSegments(
-                                                        SponsorBlockUtils.getYouTubeVideoSegments(
+                                                        SponsorBlockUtils.getVideoSegments(
                                                                 context, streamInfo));
                                             } catch (final UnsupportedEncodingException e) {
                                                 throw new RuntimeException(e);
