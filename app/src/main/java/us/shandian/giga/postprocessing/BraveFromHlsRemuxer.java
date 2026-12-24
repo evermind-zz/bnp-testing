@@ -27,11 +27,40 @@ import okio.Source;
 import us.shandian.giga.get.DownloadMission;
 
 public class BraveFromHlsRemuxer extends Postprocessing {
+    private static final int MP4_BRAND_OFFSET = 4;
+    private static final int HEADER_PROBE_BYTES = 8;
 
     BraveFromHlsRemuxer() {
         super(false, true, ALGORITHM_BRAVE_HLS_REMUXER);
     }
 
+
+    @Override
+    boolean test(final SharpStream... sources) throws IOException {
+        // Skip when storage already holds MP4: on a resumed mission whose
+        // delegate converted TS to MP4 on the first attempt but never got
+        // to mark itself done, the chunk offsets still describe the TS
+        // layout, so re-running the remux would feed MP4 slices to FFmpeg
+        // and produce an empty output.
+        if (sources == null || sources.length == 0) {
+            return true;
+        }
+        final byte[] header = new byte[HEADER_PROBE_BYTES];
+        int read = 0;
+        while (read < header.length) {
+            final int count = sources[0].read(header, read, header.length - read);
+            if (count < 1) {
+                break;
+            }
+            read += count;
+        }
+        final boolean alreadyMp4 = read > MP4_BRAND_OFFSET + 3
+                && header[MP4_BRAND_OFFSET] == 'f'
+                && header[MP4_BRAND_OFFSET + 1] == 't'
+                && header[MP4_BRAND_OFFSET + 2] == 'y'
+                && header[MP4_BRAND_OFFSET + 3] == 'p';
+        return !alreadyMp4;
+    }
 
     @Override
     int process(SharpStream out, SharpStream... sources) throws IOException {
