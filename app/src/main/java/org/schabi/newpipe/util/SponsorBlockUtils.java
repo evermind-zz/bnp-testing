@@ -10,10 +10,14 @@ import android.util.Log;
 
 import androidx.preference.PreferenceManager;
 
+import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;
+import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
 
+import org.schabi.newpipe.brave.feature.sponsorblock.SkipSegmentFetcher;
 import org.schabi.newpipe.App;
 import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.R;
@@ -41,6 +45,25 @@ public final class SponsorBlockUtils {
     private SponsorBlockUtils() {
     }
 
+    /**
+     * Fetches segments for the stream's service through whichever provider
+     * serves it (SponsorBlock for YouTube, MuxCut for Rumble), hiding the
+     * per-service branching from callers.
+     *
+     * @param context    context for preferences and the segment fetcher
+     * @param streamInfo the stream to fetch segments for
+     * @return usable SKIP segments for the stream, or {@code null} when
+     *         SponsorBlock is disabled or fetching failed
+     */
+    public static VideoSegment[] getVideoSegments(final Context context,
+                                                  final StreamInfo streamInfo)
+            throws UnsupportedEncodingException {
+        if (streamInfo.getServiceId() == ServiceList.Rumble.getServiceId()) {
+            return getRumbleVideoSegments(context, streamInfo);
+        }
+        return getYouTubeVideoSegments(context, streamInfo);
+    }
+
     @SuppressWarnings("CheckStyle")
     public static VideoSegment[] getRumbleVideoSegments(final Context context,
                                                         final StreamInfo streamInfo) {
@@ -57,28 +80,33 @@ public final class SponsorBlockUtils {
         }
 
         try {
-            final MuxCutClient client = new MuxCutClient();
-            final MuxCutMediaSource source = client.parseMediaSource(url);
-            if (source == null) {
-                return new VideoSegment[0];
-            }
+            // MuxCut has no category filter parameter; fetch the complete
+            // set like the download dialog does.
+            final SegmentApiSettings settings = new SegmentApiSettings();
+            settings.apiUrl = prefs.getString(context.getString(R.string.muxcut_api_url_key), null);
+            settings.includeSponsorCategory = true;
+            settings.includeIntroCategory = true;
+            settings.includeOutroCategory = true;
+            settings.includeInteractionCategory = true;
+            settings.includeHighlightCategory = true;
+            settings.includeSelfPromoCategory = true;
+            settings.includeMusicCategory = true;
+            settings.includePreviewCategory = true;
+            settings.includeFillerCategory = true;
 
-            final MuxCutSegmentSet set = client.fetchBestSegmentSet(
-                    source, null, streamInfo.getId());
-            if (set == null) {
-                return new VideoSegment[0];
-            }
+            final VideoSegment[] fetched = SkipProviders.getSegments(
+                    ServiceList.Rumble.getServiceId(), streamInfo.getId(), settings,
+                    new SkipSegmentFetcher());
 
             final ArrayList<VideoSegment> segments = new ArrayList<>();
-            for (final MuxCutSegment segment : set.getSegments()) {
-                if (segment.getEndIsOpen()
-                        || segment.getEnd() <= segment.getStart()) {
+            for (final VideoSegment segment : fetched) {
+                if (segment.endTime <= segment.startTime) {
                     continue;
                 }
                 segments.add(new VideoSegment(
-                        Math.round(segment.getStart() * 1000.0),
-                        Math.round(segment.getEnd() * 1000.0),
-                        segment.getCategory()));
+                        Math.round(segment.startTime),
+                        Math.round(segment.endTime),
+                        segment.category.getApiName()));
             }
             return segments.toArray(new VideoSegment[0]);
         } catch (final Exception e) {
@@ -357,6 +385,63 @@ public final class SponsorBlockUtils {
         }
 
         return null;
+    }
+
+    public static SegmentFetchResult fetchSegments(final Context context,
+                                                   final StreamInfo streamInfo) {
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if (!prefs.getBoolean(context.getString(R.string.sponsor_block_enable_key), false)) {
+            return SegmentFetchResult.disabled();
+        }
+        final SegmentApiSettings settings =
+                buildSettings(context, prefs, streamInfo.getServiceId());
+        return SkipProviders.getSegmentsResult(
+                streamInfo.getServiceId(), streamInfo.getId(), settings,
+                new SkipSegmentFetcher());
+    }
+
+    private static SegmentApiSettings buildSettings(final Context context,
+                                                         final SharedPreferences prefs,
+                                                         final int serviceId) {
+        final boolean isRumble = serviceId == ServiceList.Rumble.getServiceId();
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.apiUrl = prefs.getString(context.getString(
+                isRumble ? R.string.muxcut_api_url_key
+                        : R.string.sponsor_block_api_url_key), null);
+        // MuxCut has no server-side category filter, so request all categories;
+        // playback/download policy decides what to show or cut.
+        settings.includeSponsorCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_sponsor_key), false);
+        settings.includeIntroCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_intro_key), false);
+        settings.includeOutroCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_outro_key), false);
+        settings.includeInteractionCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_interaction_key), false);
+        settings.includeHighlightCategory = isRumble;
+        settings.includeSelfPromoCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_self_promo_key), false);
+        settings.includeMusicCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_non_music_key), false);
+        settings.includePreviewCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_preview_key), false);
+        settings.includeFillerCategory = isRumble || prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_filler_key), false);
+        return settings;
+    }
+
+    /**
+     * @return segments with a positive duration (drops malformed rows)
+     */
+    public static VideoSegment[] filterUsableSegments(
+            final VideoSegment[] segments) {
+        final ArrayList<VideoSegment> usable = new ArrayList<>(segments.length);
+        for (final VideoSegment segment : segments) {
+            if (segment.endTime > segment.startTime) {
+                usable.add(segment);
+            }
+        }
+        return usable.toArray(new VideoSegment[0]);
     }
 
     public static void markSegments(

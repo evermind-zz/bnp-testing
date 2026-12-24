@@ -15,12 +15,10 @@ import org.schabi.newpipe.extractor.stream.Stream;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.schabi.newpipe.streams.io.StoredFileHelper;
-import org.schabi.newpipe.util.MuxCutClient;
-import org.schabi.newpipe.util.MuxCutMediaSource;
-import org.schabi.newpipe.util.MuxCutSegment;
-import org.schabi.newpipe.util.MuxCutSegmentSet;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+
 import org.schabi.newpipe.util.SponsorBlockUtils;
-import org.schabi.newpipe.util.VideoSegment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +38,7 @@ import static org.schabi.newpipe.util.ListHelper.getStreamsOfSpecifiedDelivery;
 
 public abstract class BraveDownloadDialog extends DialogFragment {
 
-    protected VideoSegment[] segments;
+    private VideoSegment[] segments;
 
     private final Handler segmentFetchHandler = new Handler(Looper.getMainLooper());
     private DownloadDialogBinding segmentFetchBinding;
@@ -95,7 +93,7 @@ public abstract class BraveDownloadDialog extends DialogFragment {
         }
     }
 
-    private Disposable youtubeVideoSegmentsDisposable;
+    private Disposable segmentsDisposable;
 
     protected List<VideoStream> braveAddHlsStreams(
             final StreamInfo info,
@@ -112,9 +110,9 @@ public abstract class BraveDownloadDialog extends DialogFragment {
 
     @Override
     public void onDestroyView() {
-        if (youtubeVideoSegmentsDisposable != null) {
-            youtubeVideoSegmentsDisposable.dispose();
-            youtubeVideoSegmentsDisposable = null;
+        if (segmentsDisposable != null) {
+            segmentsDisposable.dispose();
+            segmentsDisposable = null;
         }
 
         segmentFetchRunning = false;
@@ -125,15 +123,14 @@ public abstract class BraveDownloadDialog extends DialogFragment {
     }
 
     // SponsorBlock related methods
-    protected void braveSponsorBlockCheckForYoutubeVideoSegments(
+    protected void braveSponsorBlockCheckForSegments(
             final StreamInfo currentInfo,
             final MenuItem okButton,
             final DownloadDialogBinding dialogBinding
     ) {
-        final boolean rumble = currentInfo.getUrl() != null
-                && currentInfo.getUrl().contains("rumble.com");
-
-        if (!rumble && currentInfo.getServiceId() != ServiceList.YouTube.getServiceId()) {
+        final int serviceId = currentInfo.getServiceId();
+        final boolean rumble = serviceId == ServiceList.Rumble.getServiceId();
+        if (!rumble && serviceId != ServiceList.YouTube.getServiceId()) {
             return;
         }
 
@@ -146,109 +143,40 @@ public abstract class BraveDownloadDialog extends DialogFragment {
         showLoading(dialogBinding);
         okButton.setEnabled(false);
 
-        youtubeVideoSegmentsDisposable = Single.fromCallable(
-                        () -> rumble
-                                ? fetchMuxCutSegments(currentInfo)
-                                : fetchSponsorBlockSegments(currentInfo))
+        final Context context = getContext();
+        segmentsDisposable = Single.fromCallable(
+                        () -> SponsorBlockUtils.fetchSegments(context, currentInfo))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
                         result -> applySegmentResult(
-                                currentInfo, okButton, dialogBinding, result),
+                                okButton, dialogBinding, rumble, result),
                         ignored -> applySegmentError(
                                 okButton, dialogBinding, rumble)
                 );
     }
 
-    private static final class SegmentFetchResult {
-        final VideoSegment[] segments;
-        final boolean muxCut;
-        final boolean success;
-
-        SegmentFetchResult(
-                final VideoSegment[] segments,
-                final boolean muxCut
-        ) {
-            this(segments, muxCut, true);
-        }
-
-        SegmentFetchResult(
-                final VideoSegment[] segments,
-                final boolean muxCut,
-                final boolean success
-        ) {
-            this.segments = segments;
-            this.muxCut = muxCut;
-            this.success = success;
-        }
-    }
-
-    private SegmentFetchResult fetchMuxCutSegments(final StreamInfo info) {
-        try {
-            final MuxCutClient client = new MuxCutClient();
-            final MuxCutMediaSource source =
-                    client.parseMediaSource(info.getUrl());
-            if (source == null) {
-                return new SegmentFetchResult(new VideoSegment[0], true);
-            }
-
-            final MuxCutSegmentSet segmentSet =
-                    client.fetchBestSegmentSet(source, null, info.getId());
-            if (segmentSet == null) {
-                return new SegmentFetchResult(new VideoSegment[0], true);
-            }
-
-            final List<VideoSegment> converted = new ArrayList<>();
-            for (final MuxCutSegment segment : segmentSet.getSegments()) {
-                if (segment.getEndIsOpen()
-                        || segment.getEnd() <= segment.getStart()) {
-                    continue;
-                }
-
-                converted.add(new VideoSegment(
-                        Math.round(segment.getStart() * 1000.0),
-                        Math.round(segment.getEnd() * 1000.0),
-                        segment.getCategory()));
-            }
-
-            return new SegmentFetchResult(
-                    converted.toArray(new VideoSegment[0]), true);
-        } catch (final Exception ignored) {
-            return new SegmentFetchResult(new VideoSegment[0], true, false);
-        }
-    }
-
-    private SegmentFetchResult fetchSponsorBlockSegments(final StreamInfo info) {
-        try {
-            final VideoSegment[] fetched = SponsorBlockUtils
-                    .getYouTubeVideoSegments(getContext(), info);
-            return new SegmentFetchResult(
-                    fetched == null ? new VideoSegment[0] : fetched,
-                    false);
-        } catch (final Exception ignored) {
-            return new SegmentFetchResult(new VideoSegment[0], false, false);
-        }
-    }
-
     private void applySegmentResult(
-            final StreamInfo info,
             final MenuItem okButton,
             final DownloadDialogBinding dialogBinding,
+            final boolean muxCut,
             final SegmentFetchResult result
     ) {
         stopSegmentFetching();
 
-        if (!result.success) {
-            applySegmentError(okButton, dialogBinding, result.muxCut);
+        if (result.status == SegmentFetchResult.Status.FAILED) {
+            applySegmentError(okButton, dialogBinding, muxCut);
             return;
         }
 
-        final boolean usable = result.segments.length > 0;
-        final int count = result.segments.length;
+        final VideoSegment[] usableSegments = result.isSuccess()
+                ? SponsorBlockUtils.filterUsableSegments(result.segments)
+                : new VideoSegment[0];
+        final boolean usable = usableSegments.length > 0;
+        final int count = usableSegments.length;
+        setVideoSegments(usableSegments);
 
-        if (result.muxCut) {
-            segments = result.segments;
-
+        if (muxCut) {
             final String reason = usable
                     ? getString(R.string.segments_found, count)
                     : getString(R.string.muxcut_zero_segments);
@@ -264,8 +192,7 @@ public abstract class BraveDownloadDialog extends DialogFragment {
                             ? getString(R.string.muxcut_found_segments, count)
                             : reason);
         } else {
-            setVideoSegments(result.segments);
-            updateSponsorCutCheckbox(dialogBinding, info, result.segments);
+            updateSponsorCutCheckbox(dialogBinding, usableSegments);
 
             dialogBinding.sponsorCutCheckbox.setText(
                     getString(
@@ -309,22 +236,15 @@ public abstract class BraveDownloadDialog extends DialogFragment {
         hideLoading(dialogBinding);
     }
 
-    protected VideoSegment[] braveGetSponsorCutSegments() {
+    protected VideoSegment[] braveGetCutSegments() {
         return segments;
     }
 
     private void updateSponsorCutCheckbox(final DownloadDialogBinding dialogBinding,
-                                          final StreamInfo info,
                                           final VideoSegment[] videoSegments) {
-        final boolean youtube = info.getServiceId() == ServiceList.YouTube.getServiceId();
-        final boolean rumble = info.getUrl() != null
-                && info.getUrl().contains("rumble.com");
-        final boolean usable = rumble || (youtube
-                && videoSegments != null
-                && videoSegments.length > 0);
+        final boolean usable = videoSegments != null && videoSegments.length > 0;
 
-        dialogBinding.sponsorCutCheckbox.setVisibility(
-                youtube || rumble ? View.VISIBLE : View.GONE);
+        dialogBinding.sponsorCutCheckbox.setVisibility(View.VISIBLE);
         dialogBinding.sponsorCutCheckbox.setEnabled(usable);
         if (!usable) {
             dialogBinding.sponsorCutCheckbox.setChecked(false);

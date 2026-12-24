@@ -1,6 +1,10 @@
 package org.schabi.newpipe;
 
+import com.github.bravepipeproject.skipproviders.segments.provider.MuxCutProvider;
+import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;
+
 import org.schabi.newpipe.brave.bus.BraveSharedPrefsListenerToEventsBridge;
+import org.schabi.newpipe.extractor.ServiceList;
 
 import androidx.preference.PreferenceManager;
 
@@ -18,6 +22,8 @@ public class BraveCommonApp extends BraveApp {
         super.onCreate();
         extractorSettings = new BraveExtractorSettings(this);
         extractorSettings.initExtractorConfig();
+        SkipProviders.registerServiceId(
+                ServiceList.Rumble.getServiceId(), new MuxCutProvider());
         onPrefsChangeListener = new BraveSharedPrefsListenerToEventsBridge(getApplicationContext());
 
         PreferenceManager.getDefaultSharedPreferences(getApplicationContext())
