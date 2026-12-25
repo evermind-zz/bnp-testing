@@ -63,40 +63,52 @@ public final class SponsorBlockUtils {
         }
 
         try {
-            // MuxCut has no category filter parameter; fetch the complete
-            // set like the download dialog does.
-            final SegmentApiSettings settings = new SegmentApiSettings();
-            settings.apiUrl = prefs.getString(context.getString(R.string.muxcut_api_url_key), null);
-            settings.includeSponsorCategory = true;
-            settings.includeIntroCategory = true;
-            settings.includeOutroCategory = true;
-            settings.includeInteractionCategory = true;
-            settings.includeHighlightCategory = true;
-            settings.includeSelfPromoCategory = true;
-            settings.includeMusicCategory = true;
-            settings.includePreviewCategory = true;
-            settings.includeFillerCategory = true;
-            settings.includeHookCategory = true;
-
             final SegmentFetchResult result = SkipProviders.getSegmentsResult(
-                    ServiceList.Rumble.getServiceId(), streamInfo.getId(), settings,
-                    new SkipSegmentFetcher());
+                    ServiceList.Rumble.getServiceId(), streamInfo.getId(),
+                    buildMuxCutSettings(context), new SkipSegmentFetcher());
             if (!result.isSuccess()) {
                 return null;
             }
 
-            final ArrayList<VideoSegment> segments =
-                    new ArrayList<>(result.segments.length);
-            for (final VideoSegment segment : result.segments) {
-                if (segment.endTime <= segment.startTime) {
-                    continue;
-                }
-                segments.add(segment);
-            }
-            return segments.toArray(new VideoSegment[0]);
+            return filterUsableSegments(result.segments);
         } catch (final Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Complete MuxCut settings (all categories enabled including hook; no
+     * server-side category filter), used by playback and both download paths.
+     */
+    public static SegmentApiSettings buildMuxCutSettings(final Context context) {
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.apiUrl = prefs.getString(context.getString(R.string.muxcut_api_url_key), null);
+        settings.includeSponsorCategory = true;
+        settings.includeIntroCategory = true;
+        settings.includeOutroCategory = true;
+        settings.includeInteractionCategory = true;
+        settings.includeHighlightCategory = true;
+        settings.includeSelfPromoCategory = true;
+        settings.includeMusicCategory = true;
+        settings.includePreviewCategory = true;
+        settings.includeFillerCategory = true;
+        settings.includeHookCategory = true;
+        return settings;
+    }
+
+    /**
+     * @return segments with a positive duration (drops malformed MuxCut rows)
+     */
+    public static VideoSegment[] filterUsableSegments(
+            final VideoSegment[] segments) {
+        final ArrayList<VideoSegment> usable = new ArrayList<>(segments.length);
+        for (final VideoSegment segment : segments) {
+            if (segment.endTime > segment.startTime) {
+                usable.add(segment);
+            }
+        }
+        return usable.toArray(new VideoSegment[0]);
     }
 
     public static VideoSegment[] getYouTubeVideoSegments(final Context context,
