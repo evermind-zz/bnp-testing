@@ -1,8 +1,10 @@
 package org.schabi.newpipe;
 
+import com.github.bravepipeproject.skipproviders.segments.cache.CachePolicy;
 import com.github.bravepipeproject.skipproviders.segments.provider.MuxCutProvider;
 import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;
 
+import org.schabi.newpipe.brave.feature.sponsorblock.SkipSegmentCache;
 import org.schabi.newpipe.brave.bus.BraveSharedPrefsListenerToEventsBridge;
 import org.schabi.newpipe.extractor.ServiceList;
 
@@ -24,6 +26,7 @@ public class BraveCommonApp extends BraveApp {
         extractorSettings.initExtractorConfig();
         SkipProviders.registerServiceId(
                 ServiceList.Rumble.getServiceId(), new MuxCutProvider());
+        SkipProviders.setCache(new SkipSegmentCache(), CachePolicy.DEFAULT);
         onPrefsChangeListener = new BraveSharedPrefsListenerToEventsBridge(getApplicationContext());
 
         PreferenceManager.getDefaultSharedPreferences(getApplicationContext())
