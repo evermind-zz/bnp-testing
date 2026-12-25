@@ -4,16 +4,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.util.Log;
-import android.widget.Toast;
 
 import androidx.preference.PreferenceManager;
 
-import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecider;
-import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecision;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.MediaItem;
 import com.google.android.exoplayer2.PlaybackParameters;
-import com.google.android.exoplayer2.SeekParameters;
 import com.google.android.exoplayer2.SimpleExoPlayer;
 import com.google.android.exoplayer2.source.MediaSource;
 import com.google.android.exoplayer2.source.ProgressiveMediaSource;
@@ -23,7 +20,6 @@ import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.util.SponsorBlockUtils;
-import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
@@ -267,47 +263,9 @@ public class LocalPlayer implements com.google.android.exoplayer2.Player.Listene
             return;
         }
 
-        final SkipDecision decision = SkipDecider.decide(
-                videoSegments, currentProgress, isRewind);
-        if (!decision.hasSegment()) {
-            lastSkipTarget = -1;
-            return;
-        }
-
-        final int skipTarget = decision.targetMillis;
-        if (lastSkipTarget == skipTarget) {
-            return;
-        }
-
-        lastSkipTarget = skipTarget;
-
-        // temporarily force EXACT seek parameters to prevent infinite skip looping
-        final SeekParameters seekParams = simpleExoPlayer.getSeekParameters();
-        simpleExoPlayer.setSeekParameters(SeekParameters.EXACT);
-
-        seekTo(skipTarget);
-
-        simpleExoPlayer.setSeekParameters(seekParams);
-
-        if (mPrefs.getBoolean(
-                context.getString(R.string.sponsor_block_notifications_key), false)) {
-            Toast.makeText(context,
-                    SponsorBlockUtils.getSkipToastText(context, decision.segment.category),
-                    Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void seekTo(final long positionMillis) {
-        if (simpleExoPlayer != null) {
-            long normalizedPositionMillis = positionMillis;
-            if (normalizedPositionMillis < 0) {
-                normalizedPositionMillis = 0;
-            } else if (normalizedPositionMillis > simpleExoPlayer.getDuration()) {
-                normalizedPositionMillis = simpleExoPlayer.getDuration();
-            }
-
-            simpleExoPlayer.seekTo(normalizedPositionMillis);
-        }
+        lastSkipTarget = SponsorBlockUtils.applySkipIfNeeded(
+                context, mPrefs, simpleExoPlayer, videoSegments,
+                currentProgress, isRewind, lastSkipTarget);
     }
 
 }
