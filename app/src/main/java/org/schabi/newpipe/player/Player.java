@@ -67,6 +67,8 @@ import androidx.core.content.IntentCompat;
 import androidx.core.math.MathUtils;
 import androidx.preference.PreferenceManager;
 
+import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecider;
+import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecision;
 import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.DefaultRenderersFactory;
 import com.google.android.exoplayer2.ExoPlayer;
@@ -129,7 +131,6 @@ import org.schabi.newpipe.util.SerializedCache;
 import org.schabi.newpipe.util.SponsorBlockMode;
 import org.schabi.newpipe.util.StreamTypeUtil;
 import org.schabi.newpipe.util.SponsorBlockUtils;
-import org.schabi.newpipe.util.VideoSegment;
 import org.schabi.newpipe.util.image.CoilHelper;
 
 import java.util.List;
@@ -1058,20 +1059,15 @@ public final class Player implements PlaybackListener, Listener {
                 simpleExoPlayer.getBufferedPercentage());
 
         if (sponsorBlockMode == SponsorBlockMode.ENABLED && isPrepared) {
-            final VideoSegment segment = getSkippableSegment(currentProgress);
-            if (segment == null) {
+            final SkipDecision decision = SkipDecider.decide(
+                    currentItem == null ? null : currentItem.getVideoSegments(),
+                    currentProgress, isRewind);
+            if (!decision.hasSegment()) {
                 lastSkipTarget = -1;
                 return;
             }
 
-            int skipTarget = isRewind
-                    ? (int) Math.ceil((segment.startTime)) - 1
-                    : (int) Math.ceil((segment.endTime));
-
-            if (skipTarget < 0) {
-                skipTarget = 0;
-            }
-
+            final int skipTarget = decision.targetMillis;
             if (lastSkipTarget == skipTarget) {
                 return;
             }
@@ -1089,7 +1085,7 @@ public final class Player implements PlaybackListener, Listener {
             if (prefs.getBoolean(
                     context.getString(R.string.sponsor_block_notifications_key), false)) {
                 Toast.makeText(context,
-                        SponsorBlockUtils.getSkipToastText(context, segment.category),
+                        SponsorBlockUtils.getSkipToastText(context, decision.segment.category),
                         Toast.LENGTH_SHORT).show();
             }
 
@@ -2533,32 +2529,6 @@ public final class Player implements PlaybackListener, Listener {
 
     public void setSponsorBlockMode(final SponsorBlockMode mode) {
         sponsorBlockMode = mode;
-    }
-
-    public VideoSegment getSkippableSegment(final int progress) {
-        // currentItem may get set to something later (asynchronously)
-        if (currentItem == null) {
-            return null;
-        }
-
-        final VideoSegment[] videoSegments = currentItem.getVideoSegments();
-        if (videoSegments == null) {
-            return null;
-        }
-
-        for (final VideoSegment segment : videoSegments) {
-            if (progress < segment.startTime) {
-                continue;
-            }
-
-            if (progress > segment.endTime) {
-                continue;
-            }
-
-            return segment;
-        }
-
-        return null;
     }
 
     //endregion

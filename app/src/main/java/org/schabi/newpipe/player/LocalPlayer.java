@@ -8,6 +8,8 @@ import android.widget.Toast;
 
 import androidx.preference.PreferenceManager;
 
+import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecider;
+import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecision;
 import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.MediaItem;
 import com.google.android.exoplayer2.PlaybackParameters;
@@ -265,20 +267,14 @@ public class LocalPlayer implements com.google.android.exoplayer2.Player.Listene
             return;
         }
 
-        final VideoSegment segment = getSkippableSegment(currentProgress);
-        if (segment == null) {
+        final SkipDecision decision = SkipDecider.decide(
+                videoSegments, currentProgress, isRewind);
+        if (!decision.hasSegment()) {
             lastSkipTarget = -1;
             return;
         }
 
-        int skipTarget = isRewind
-                ? (int) Math.ceil((segment.startTime)) - 1
-                : (int) Math.ceil((segment.endTime));
-
-        if (skipTarget < 0) {
-            skipTarget = 0;
-        }
-
+        final int skipTarget = decision.targetMillis;
         if (lastSkipTarget == skipTarget) {
             return;
         }
@@ -296,7 +292,7 @@ public class LocalPlayer implements com.google.android.exoplayer2.Player.Listene
         if (mPrefs.getBoolean(
                 context.getString(R.string.sponsor_block_notifications_key), false)) {
             Toast.makeText(context,
-                    SponsorBlockUtils.getSkipToastText(context, segment.category),
+                    SponsorBlockUtils.getSkipToastText(context, decision.segment.category),
                     Toast.LENGTH_SHORT).show();
         }
     }
@@ -314,23 +310,4 @@ public class LocalPlayer implements com.google.android.exoplayer2.Player.Listene
         }
     }
 
-    private VideoSegment getSkippableSegment(final int progress) {
-        if (videoSegments == null) {
-            return null;
-        }
-
-        for (final VideoSegment segment : videoSegments) {
-            if (progress < segment.startTime) {
-                continue;
-            }
-
-            if (progress > segment.endTime) {
-                continue;
-            }
-
-            return segment;
-        }
-
-        return null;
-    }
 }

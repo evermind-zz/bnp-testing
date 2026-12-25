@@ -90,10 +90,7 @@ public final class SponsorBlockUtils {
                 if (segment.endTime <= segment.startTime) {
                     continue;
                 }
-                segments.add(new VideoSegment(
-                        Math.round(segment.startTime),
-                        Math.round(segment.endTime),
-                        segment.category));
+                segments.add(new VideoSegment(segment));
             }
             return segments.toArray(new VideoSegment[0]);
         } catch (final Exception e) {
@@ -148,8 +145,7 @@ public final class SponsorBlockUtils {
 
         final ArrayList<VideoSegment> segments = new ArrayList<>(result.segments.length);
         for (final VideoSegment segment : result.segments) {
-            segments.add(new VideoSegment(
-                    segment.startTime, segment.endTime, segment.category));
+            segments.add(new VideoSegment(segment));
         }
         return segments.toArray(new VideoSegment[0]);
     }
