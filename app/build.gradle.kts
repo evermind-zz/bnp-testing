@@ -217,6 +217,15 @@ configure<ApplicationExtension> {
     }
 
     packaging {
+        jniLibs {
+            // slimhls-converter execs libffmpeg.so from nativeLibraryDir,
+            // which stays empty unless native libs are extracted at install.
+            // Neither the library manifest attribute nor library-module
+            // packaging DSL propagates into app packaging under AGP 9.x
+            // (verified: merged manifest stays extractNativeLibs=false),
+            // so this has to live in the consuming app module.
+            useLegacyPackaging = true
+        }
         resources {
             // remove two files which belong to jsoup
             // no idea how they ended up in the META-INF dir...
