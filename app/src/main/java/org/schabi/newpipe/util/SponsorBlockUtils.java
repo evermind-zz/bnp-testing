@@ -75,6 +75,7 @@ public final class SponsorBlockUtils {
             settings.includeMusicCategory = true;
             settings.includePreviewCategory = true;
             settings.includeFillerCategory = true;
+            settings.includeHookCategory = true;
 
             final SegmentFetchResult result = SkipProviders.getSegmentsResult(
                     ServiceList.Rumble.getServiceId(), streamInfo.getId(), settings,
@@ -134,6 +135,8 @@ public final class SponsorBlockUtils {
                 .getString(R.string.sponsor_block_category_preview_key), false);
         settings.includeFillerCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_filler_key), false);
+        settings.includeHookCategory = prefs.getBoolean(context
+                .getString(R.string.sponsor_block_category_hook_key), false);
 
         final SegmentFetchResult result = SkipProviders.getSegmentsResult(
                 streamInfo.getServiceId(), streamInfo.getId(), settings,
@@ -235,6 +238,16 @@ public final class SponsorBlockUtils {
                     colorStr = prefs.getString(key, null);
                     return colorStr == null
                             ? context.getResources().getColor(R.color.filler_segment)
+                            : Color.parseColor(colorStr);
+                }
+                break;
+            case "hook":
+                key = context.getString(R.string.sponsor_block_category_hook_key);
+                if (prefs.getBoolean(key, false)) {
+                    key = context.getString(R.string.sponsor_block_category_hook_color_key);
+                    colorStr = prefs.getString(key, null);
+                    return colorStr == null
+                            ? context.getResources().getColor(R.color.hook_segment)
                             : Color.parseColor(colorStr);
                 }
                 break;

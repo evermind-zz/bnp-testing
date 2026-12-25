@@ -329,6 +329,10 @@ public class LocalPlayer implements com.google.android.exoplayer2.Player.Listene
                     toastText = context
                             .getString(R.string.sponsor_block_skip_filler_toast);
                     break;
+                case "hook":
+                    toastText = context
+                            .getString(R.string.sponsor_block_skip_hook_toast);
+                    break;
             }
 
             Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show();
