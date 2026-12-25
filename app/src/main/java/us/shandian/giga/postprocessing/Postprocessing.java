@@ -132,7 +132,7 @@ public abstract class Postprocessing implements Serializable {
             ChunkFileInputStream[] sources = new ChunkFileInputStream[mission.urls.length];
             try {
                 for (int i = 0, j = 1; i < sources.length; i++, j++) {
-                    SharpStream source = mission.storage.getStream();
+                    SharpStream source = BravePostprocessingHelper.openStorageStream(mission.storage);
                     long end = j < sources.length ? mission.offsets[j] : source.length();
 
                     sources[i] = new ChunkFileInputStream(source, mission.offsets[i], end, readProgress);
@@ -158,7 +158,7 @@ public abstract class Postprocessing implements Serializable {
                     };
 
                     try (CircularFileWriter out = new CircularFileWriter(
-                            mission.storage.getStream(), tempFile, checker)) {
+                            BravePostprocessingHelper.openStorageStream(mission.storage), tempFile, checker)) {
                         out.onProgress = (long position) -> mission.done = position;
 
                         out.onWriteError = err -> {

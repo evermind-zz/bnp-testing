@@ -29,6 +29,9 @@ import us.shandian.giga.get.DownloadMission;
 public class BraveFromHlsRemuxer extends Postprocessing {
     private static final int MP4_BRAND_OFFSET = 4;
     private static final int HEADER_PROBE_BYTES = 8;
+    // Concat/remux runs can be silent for minutes; the 30 s default
+    // watchdog would falsely kill them.
+    private static final long FFMPEG_INACTIVITY_THRESHOLD_SECONDS = 300;
 
     BraveFromHlsRemuxer() {
         super(false, true, ALGORITHM_BRAVE_HLS_REMUXER);
@@ -137,6 +140,7 @@ public class BraveFromHlsRemuxer extends Postprocessing {
 
         private FFmpegSegmentCombiner createCombiner() {
             RunFFmpeg runFFmpeg = new RunFFmpeg(App.getInstance().getApplicationContext());
+            runFFmpeg.setInactivityThresholdSeconds(FFMPEG_INACTIVITY_THRESHOLD_SECONDS);
             return new FFmpegSegmentCombiner(args -> {
                 try {
                     return runFFmpeg.execute(args);
