@@ -2,6 +2,8 @@ package us.shandian.giga.postprocessing;
 
 import static org.junit.Assert.assertEquals;
 
+import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
+
 import org.junit.Test;
 import org.schabi.newpipe.util.VideoSegment;
 
@@ -11,7 +13,7 @@ public class SponsorCutSegmentConversionTest {
     @Test
     public void videoSegmentMillisecondsAreNotConvertedAgain() {
         final VideoSegment[] segments = {
-                new VideoSegment(15000.0, 30000.0, "sponsor")
+                new VideoSegment(15000.0, 30000.0, SegmentCategory.SPONSOR)
         };
 
         final List<SponsorCutPostprocessing.Interval> cuts =
@@ -26,9 +28,9 @@ public class SponsorCutSegmentConversionTest {
     public void muxCutSecondsConvertToMilliseconds() {
         final VideoSegment[] segments = {
                 new VideoSegment(Math.round(131.0 * 1000.0),
-                        Math.round(152.0 * 1000.0), "sponsor"),
+                        Math.round(152.0 * 1000.0), SegmentCategory.SPONSOR),
                 new VideoSegment(Math.round(641.0 * 1000.0),
-                        Math.round(656.0 * 1000.0), "sponsor")
+                        Math.round(656.0 * 1000.0), SegmentCategory.SPONSOR)
         };
 
         final List<SponsorCutPostprocessing.Interval> cuts =
