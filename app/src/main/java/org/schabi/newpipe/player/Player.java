@@ -58,7 +58,6 @@ import android.media.AudioManager;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.util.Log;
 import android.view.LayoutInflater;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -67,15 +66,12 @@ import androidx.core.content.IntentCompat;
 import androidx.core.math.MathUtils;
 import androidx.preference.PreferenceManager;
 
-import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecider;
-import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecision;
 import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.DefaultRenderersFactory;
 import com.google.android.exoplayer2.ExoPlayer;
 import com.google.android.exoplayer2.PlaybackException;
 import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.Player.PositionInfo;
-import com.google.android.exoplayer2.SeekParameters;
 import com.google.android.exoplayer2.Timeline;
 import com.google.android.exoplayer2.Tracks;
 import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector;
@@ -1059,40 +1055,10 @@ public final class Player implements PlaybackListener, Listener {
                 simpleExoPlayer.getBufferedPercentage());
 
         if (sponsorBlockMode == SponsorBlockMode.ENABLED && isPrepared) {
-            final SkipDecision decision = SkipDecider.decide(
+            lastSkipTarget = SponsorBlockUtils.applySkipIfNeeded(
+                    context, prefs, simpleExoPlayer,
                     currentItem == null ? null : currentItem.getVideoSegments(),
-                    currentProgress, isRewind);
-            if (!decision.hasSegment()) {
-                lastSkipTarget = -1;
-                return;
-            }
-
-            final int skipTarget = decision.targetMillis;
-            if (lastSkipTarget == skipTarget) {
-                return;
-            }
-
-            lastSkipTarget = skipTarget;
-
-            // temporarily force EXACT seek parameters to prevent infinite skip looping
-            final SeekParameters seekParams = simpleExoPlayer.getSeekParameters();
-            simpleExoPlayer.setSeekParameters(SeekParameters.EXACT);
-
-            seekTo(skipTarget);
-
-            simpleExoPlayer.setSeekParameters(seekParams);
-
-            if (prefs.getBoolean(
-                    context.getString(R.string.sponsor_block_notifications_key), false)) {
-                Toast.makeText(context,
-                        SponsorBlockUtils.getSkipToastText(context, decision.segment.category),
-                        Toast.LENGTH_SHORT).show();
-            }
-
-            if (DEBUG) {
-                Log.d("SPONSOR_BLOCK", "Skipped segment: currentProgress = ["
-                        + currentProgress + "], skipped to = [" + skipTarget + "]");
-            }
+                    currentProgress, isRewind, lastSkipTarget);
         }
     }
 
