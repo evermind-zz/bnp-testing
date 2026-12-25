@@ -50,7 +50,7 @@ import org.schabi.newpipe.player.helper.LockManager;
 import org.schabi.newpipe.streams.io.StoredDirectoryHelper;
 import org.schabi.newpipe.streams.io.StoredFileHelper;
 import org.schabi.newpipe.util.Localization;
-import org.schabi.newpipe.util.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 
 import java.io.File;
 import java.io.IOException;
