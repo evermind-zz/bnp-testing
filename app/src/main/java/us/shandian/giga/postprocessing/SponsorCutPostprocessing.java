@@ -21,9 +21,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.arthenica.ffmpegkit.FFmpegKit;
-import com.arthenica.ffmpegkit.FFmpegSession;
-import com.arthenica.ffmpegkit.ReturnCode;
+import com.github.evermindzz.slimhls.converter.RunFFmpeg;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -55,8 +53,9 @@ import us.shandian.giga.get.DownloadMission;
 /**
  * Removes a set of intervals from a completed download using ffmpeg stream copy.
  *
- * <p>This is a port of the PipePipe SponsorCut prototype. FFmpegKit performs the
- * stream-copy cuts and supports cancellation while a part is running.</p>
+ * <p>This is a port of the PipePipe SponsorCut prototype. The slimhls-converter
+ * ffmpeg binary (via {@link RunFFmpeg}) performs the stream-copy cuts and
+ * supports cancellation while a part is running.</p>
  */
 public final class SponsorCutPostprocessing extends Postprocessing {
     // Pinned to the computed UID of the original class shape so pending
@@ -75,6 +74,10 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     private static final double UNCHANGED_SLACK_SECONDS = 0.5;
     private static final String WORK_DIRECTORY_PREFIX = "sponsorcut_";
     private static final String REPORT_FILE_NAME = "SponsorCut-last-error.txt";
+    // Stream-copy cuts and concat are silent at -loglevel error and can
+    // run for minutes on large parts; the 30 s default watchdog would
+    // falsely kill them.
+    private static final long FFMPEG_INACTIVITY_THRESHOLD_SECONDS = 300;
 
     private final String streamKind;
     private final List<Interval> intervals;
@@ -84,6 +87,7 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     private transient File workDirectory;
     private transient File temporalRoot;
     private transient boolean cancelRequested;
+    private transient volatile RunFFmpeg currentRunner;
 
     private static void logDebug(final String message) {
         if (BuildConfig.DEBUG) {
@@ -272,8 +276,11 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     }
 
     public void cancel() {
-        FFmpegKit.cancel();
         cancelRequested = true;
+        final RunFFmpeg runner = currentRunner;
+        if (runner != null) {
+            runner.cancel();
+        }
     }
 
     @Override
@@ -481,33 +488,38 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         checkCancelled();
         final long expectedBytes = Math.max(1, mission.storage.length());
 
-        final FFmpegSession session = FFmpegKit.executeWithArguments(
-                command.toArray(new String[0]));
-        final ReturnCode returnCode = session.getReturnCode();
+        final RunFFmpeg runner = new RunFFmpeg(appContext());
+        runner.setInactivityThresholdSeconds(FFMPEG_INACTIVITY_THRESHOLD_SECONDS);
+        currentRunner = runner;
+        final int exitCode;
+        try {
+            exitCode = runner.execute(command);
+        } catch (final IOException | RuntimeException e) {
+            // RunBinary signals a watchdog stall via a private RuntimeException.
+            throw new SponsorCutException(
+                    "FFmpeg cutting failed: " + e.getMessage(), e);
+        } finally {
+            if (currentRunner == runner) {
+                currentRunner = null;
+            }
+        }
 
-        if (ReturnCode.isCancel(returnCode) || cancelRequested) {
+        if (runner.isCancelled() || cancelRequested
+                || Thread.currentThread().isInterrupted()) {
             throw cancelled(null);
         }
-        if (!ReturnCode.isSuccess(returnCode)) {
-            requireSuccessfulFfmpeg(false, ffmpegFailureDetails(session, returnCode));
+        if (exitCode != 0) {
+            requireSuccessfulFfmpeg(false, ffmpegFailureDetails(runner, exitCode));
         }
 
         mission.done = (long) (expectedBytes * Math.min(1.0, Math.max(0.0, progressEnd)));
         checkCancelled();
     }
 
-    private static String ffmpegFailureDetails(final FFmpegSession session,
-                                               @Nullable final ReturnCode returnCode) {
-        final int value = returnCode == null ? -1 : returnCode.getValue();
-        String output = session.getOutput();
-        if (output == null) {
-            output = "";
-        }
-        output = output.trim();
-        if (output.length() > 1200) {
-            output = output.substring(output.length() - 1200);
-        }
-        return "exit code " + value + (output.isEmpty() ? "" : ": " + output);
+    private static String ffmpegFailureDetails(final RunFFmpeg runner,
+                                               final int exitCode) {
+        final String output = runner.getLastOutput().trim();
+        return "exit code " + exitCode + (output.isEmpty() ? "" : ": " + output);
     }
 
     private static void addMaps(final List<String> command, final String streamKind) {
