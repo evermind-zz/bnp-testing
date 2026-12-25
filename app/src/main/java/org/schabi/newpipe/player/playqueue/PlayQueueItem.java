@@ -3,12 +3,13 @@ package org.schabi.newpipe.player.playqueue;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+
 import org.schabi.newpipe.extractor.Image;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.util.ExtractorHelper;
-import org.schabi.newpipe.util.VideoSegment;
 
 import java.io.Serializable;
 import java.util.List;

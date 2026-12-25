@@ -23,7 +23,7 @@ import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.util.SponsorBlockUtils;
-import org.schabi.newpipe.util.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;

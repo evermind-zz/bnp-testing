@@ -85,12 +85,13 @@ public final class SponsorBlockUtils {
                 return null;
             }
 
-            final ArrayList<VideoSegment> segments = new ArrayList<>(result.segments.length);
+            final ArrayList<VideoSegment> segments =
+                    new ArrayList<>(result.segments.length);
             for (final VideoSegment segment : result.segments) {
                 if (segment.endTime <= segment.startTime) {
                     continue;
                 }
-                segments.add(new VideoSegment(segment));
+                segments.add(segment);
             }
             return segments.toArray(new VideoSegment[0]);
         } catch (final Exception e) {
@@ -143,11 +144,7 @@ public final class SponsorBlockUtils {
             return null;
         }
 
-        final ArrayList<VideoSegment> segments = new ArrayList<>(result.segments.length);
-        for (final VideoSegment segment : result.segments) {
-            segments.add(new VideoSegment(segment));
-        }
-        return segments.toArray(new VideoSegment[0]);
+        return result.segments;
     }
 
     static Integer parseSegmentCategory(

@@ -17,16 +17,16 @@ import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
 import com.google.android.exoplayer2.ui.PlayerView;
+import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
 
 import org.schabi.newpipe.player.LocalPlayer;
 import org.schabi.newpipe.player.LocalPlayerListener;
 import org.schabi.newpipe.player.helper.PlaybackParameterDialog;
-
 import org.schabi.newpipe.util.ThemeHelper;
-import org.schabi.newpipe.util.VideoSegment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -154,9 +154,11 @@ public class LocalPlayerActivity extends AppCompatActivity implements Player.Lis
                         continue;
                     }
 
-                    final VideoSegment segment =
-                            new VideoSegment(startTime, endTime, sponsorBlockCategory);
-                    result.add(segment);
+                    final SegmentAction action =
+                            sponsorBlockCategory == SegmentCategory.HIGHLIGHT
+                                    ? SegmentAction.POI : SegmentAction.SKIP;
+                    result.add(new VideoSegment(
+                            "", startTime, endTime, sponsorBlockCategory, action, 0));
                 }
             } catch (final Exception e) {
                 Log.e(TAG, "Error initializing segments", e);

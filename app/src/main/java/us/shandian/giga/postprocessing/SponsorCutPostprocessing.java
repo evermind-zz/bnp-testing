@@ -29,7 +29,7 @@ import org.json.JSONObject;
 import org.schabi.newpipe.App;
 import org.schabi.newpipe.BuildConfig;
 import org.schabi.newpipe.streams.io.SharpStream;
-import org.schabi.newpipe.util.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 
 import java.io.BufferedWriter;
 import java.io.File;
