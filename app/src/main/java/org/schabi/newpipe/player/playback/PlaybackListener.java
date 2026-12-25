@@ -87,4 +87,14 @@ public interface PlaybackListener {
      * </p>
      */
     void onPlayQueueEdited();
+
+    /**
+     * Called when asynchronously fetched SponsorBlock segments for an item
+     * have been applied to it. Listeners may refresh seekbar markers;
+     * skipping reads segments live from the item, so it activates on its own.
+     *
+     * @param item item whose segments were applied
+     */
+    default void onVideoSegmentsReceived(@NonNull final PlayQueueItem item) {
+    }
 }
