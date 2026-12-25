@@ -1731,6 +1731,11 @@ public final class Player implements PlaybackListener, Listener {
     }
 
     @Override // own playback listener
+    public void onVideoSegmentsReceived(@NonNull final PlayQueueItem item) {
+        UIs.call(ui -> ui.onVideoSegmentsReceived(item));
+    }
+
+    @Override // own playback listener
     public void onPlaybackSynchronize(@NonNull final PlayQueueItem item, final boolean wasBlocked) {
         if (DEBUG) {
             Log.d(TAG, "Playback - onPlaybackSynchronize(was blocked: " + wasBlocked

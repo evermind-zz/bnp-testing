@@ -11,6 +11,7 @@ import androidx.collection.ArraySet;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
+import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.mediasource.FailedMediaSource;
 import org.schabi.newpipe.player.mediasource.LoadedMediaSource;
@@ -24,7 +25,6 @@ import org.schabi.newpipe.player.playqueue.PlayQueueEvent.RemoveEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.ReorderEvent;
 import org.schabi.newpipe.util.SponsorBlockUtils;
 
-import java.io.UnsupportedEncodingException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Optional;
@@ -120,6 +120,8 @@ public class MediaSourceManager {
     @NonNull
     private final CompositeDisposable loaderReactor;
     @NonNull
+    private final CompositeDisposable braveSegmentReactor;
+    @NonNull
     private final Set<PlayQueueItem> loadingItems;
 
     @NonNull
@@ -167,6 +169,7 @@ public class MediaSourceManager {
 
         this.playQueueReactor = EmptySubscription.INSTANCE;
         this.loaderReactor = new CompositeDisposable();
+        this.braveSegmentReactor = new CompositeDisposable();
 
         this.isBlocked = new AtomicBoolean(false);
 
@@ -196,6 +199,7 @@ public class MediaSourceManager {
 
         playQueueReactor.cancel();
         loaderReactor.dispose();
+        braveSegmentReactor.dispose();
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -437,13 +441,7 @@ public class MediaSourceManager {
                                             final int serviceId = streamInfo.getServiceId();
                                             final long expiration = System.currentTimeMillis()
                                                     + getCacheExpirationMillis(serviceId);
-                                            try {
-                                                stream.setVideoSegments(
-                                                        SponsorBlockUtils.getVideoSegments(
-                                                                context, streamInfo));
-                                            } catch (final UnsupportedEncodingException e) {
-                                                throw new RuntimeException(e);
-                                            }
+                                            braveFetchVideoSegmentsAsync(stream, streamInfo);
                                             return new LoadedMediaSource(source, tag, stream,
                                                     expiration);
                                         })
@@ -468,6 +466,32 @@ public class MediaSourceManager {
                             TimeUnit.SECONDS);
                     return FailedMediaSource.of(stream, new Exception(throwable), allowRetryIn);
                 });
+    }
+
+    /**
+     * Fetches SponsorBlock segments without blocking media source emission:
+     * playback starts immediately and skipping/markers activate once the
+     * fetch completes. PlayQueueItem segment access is publication-safe
+     * enough here as consumers null-check on every read.
+     *
+     * @param item       queue item to apply the fetched segments to
+     * @param streamInfo stream info the segments belong to
+     */
+    private void braveFetchVideoSegmentsAsync(@NonNull final PlayQueueItem item,
+                                         @NonNull final StreamInfo streamInfo) {
+        final Disposable disposable = Single.fromCallable(
+                        () -> SponsorBlockUtils.getVideoSegments(context, streamInfo))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(segments -> {
+                    item.setVideoSegments(segments);
+                    playbackListener.onVideoSegmentsReceived(item);
+                }, error -> {
+                    Log.w(TAG, "Failed to fetch SponsorBlock segments for " + item.getUrl(),
+                            error);
+                    item.setVideoSegments(null);
+                });
+        braveSegmentReactor.add(disposable);
     }
 
     private void onMediaSourceReceived(@NonNull final PlayQueueItem item,

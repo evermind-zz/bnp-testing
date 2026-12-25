@@ -865,6 +865,13 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     @Override
+    public void onVideoSegmentsReceived(final PlayQueueItem item) {
+        if (item == player.getCurrentItem()) {
+            markSegments(item, binding.playbackSeekBar, context, player.getPrefs());
+        }
+    }
+
+    @Override
     public void onBlocked() {
         super.onBlocked();
 

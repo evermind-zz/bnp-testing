@@ -14,6 +14,7 @@ import com.google.android.exoplayer2.text.Cue;
 import com.google.android.exoplayer2.video.VideoSize;
 
 import org.schabi.newpipe.extractor.stream.StreamInfo;
+import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.player.Player;
 
 import java.util.List;
@@ -125,6 +126,9 @@ public abstract class PlayerUi {
     }
 
     public void onPrepared() {
+    }
+
+    public void onVideoSegmentsReceived(final PlayQueueItem item) {
     }
 
     public void onBlocked() {
