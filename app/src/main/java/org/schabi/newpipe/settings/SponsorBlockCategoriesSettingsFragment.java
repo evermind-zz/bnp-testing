@@ -58,6 +58,9 @@ public class SponsorBlockCategoriesSettingsFragment extends BasePreferenceFragme
                         setColorPreference(editor,
                                 R.string.sponsor_block_category_filler_color_key,
                                 R.color.filler_segment);
+                        setColorPreference(editor,
+                                R.string.sponsor_block_category_hook_color_key,
+                                R.color.hook_segment);
 
                         editor.apply();
 

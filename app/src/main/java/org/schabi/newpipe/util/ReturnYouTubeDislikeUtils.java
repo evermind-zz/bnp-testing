@@ -44,7 +44,8 @@ public final class ReturnYouTubeDislikeUtils {
 
         try {
             final String responseBody = BraveTimeoutInterceptor
-                    .get(API_URL + streamInfo.getId(), 3)
+                    .get(API_URL + streamInfo.getId(),
+                            BraveTimeoutInterceptor.RYD_TIMEOUT_SECONDS)
                     .responseBody();
 
             response = JsonParser.object().from(responseBody);

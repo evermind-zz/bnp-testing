@@ -22,6 +22,8 @@
     <string name="settings_category_sponsor_block_category_preview_summary">Quick recap of previous episodes, or a preview of what\'s coming up later in the current video. Meant for edited together clips, not for spoken summaries.</string>
     <string name="settings_category_sponsor_block_category_filler_title">Filler Tangent/Jokes</string>
     <string name="settings_category_sponsor_block_category_filler_summary">This is for tangential scenes added only for filler or humor that are not required to understand the main content of the video.</string>
+    <string name="settings_category_sponsor_block_category_hook_title">Hook/Greetings</string>
+    <string name="settings_category_sponsor_block_category_hook_summary">Teasers for upcoming scenes, opening greetings, or goodbyes that add no new information.</string>
     <string name="later">Later</string>
     <string name="invalid_color_toast">Invalid color</string>
     <!-- SponsorBlock -->
@@ -45,6 +47,7 @@
     <string name="sponsor_block_skip_non_music_toast">Skipped non-music</string>
     <string name="sponsor_block_skip_preview_toast">Skipped preview/recap</string>
     <string name="sponsor_block_skip_filler_toast">Skipped filler</string>
+    <string name="sponsor_block_skip_hook_toast">Skipped hook/greetings</string>
     <string name="sponsor_block_toggle_skipping">Toggle skipping sponsors</string>
     <string name="sponsor_block_clear_whitelist_title">Clear Whitelist</string>
     <string name="sponsor_block_clear_whitelist_summary">Clear the list of uploaders SponsorBlock will ignore.</string>

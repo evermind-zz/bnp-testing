@@ -17,7 +17,21 @@ public final class SkipSegmentCache implements SegmentCache {
 
     private static final int MAX_ENTRIES = 64;
 
+    /** Clock seam for expiry tests; production uses wall-clock time. */
+    interface Clock {
+        long currentTimeMillis();
+    }
+
     private final LruCache<String, CacheEntry> entries = new LruCache<>(MAX_ENTRIES);
+    private final Clock clock;
+
+    public SkipSegmentCache() {
+        this(System::currentTimeMillis);
+    }
+
+    SkipSegmentCache(final Clock clock) {
+        this.clock = clock;
+    }
 
     @Override
     public synchronized SegmentFetchResult get(final String key) {
@@ -25,7 +39,7 @@ public final class SkipSegmentCache implements SegmentCache {
         if (entry == null) {
             return null;
         }
-        if (entry.expiresAtMillis <= System.currentTimeMillis()) {
+        if (entry.expiresAtMillis <= clock.currentTimeMillis()) {
             entries.remove(key);
             return null;
         }
@@ -38,7 +52,7 @@ public final class SkipSegmentCache implements SegmentCache {
         if (result == null || ttlMillis <= 0L) {
             return;
         }
-        entries.put(key, new CacheEntry(result, System.currentTimeMillis() + ttlMillis));
+        entries.put(key, new CacheEntry(result, clock.currentTimeMillis() + ttlMillis));
     }
 
     @Override

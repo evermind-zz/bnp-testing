@@ -28,6 +28,9 @@ public class BraveTimeoutInterceptor implements Interceptor {
      */
     private static final String CUSTOM_TIMEOUT = "custom-timeout";
 
+    /** Timeout for ReturnYouTubeDislike requests. */
+    public static final int RYD_TIMEOUT_SECONDS = 3;
+
     /**
      * Get Wrapper around DownloaderImpl.get() that sets custom timeout via header.
      * <p>
@@ -44,9 +47,31 @@ public class BraveTimeoutInterceptor implements Interceptor {
             final String url,
             final int timeout)
             throws IOException, ReCaptchaException {
+        return DownloaderImpl.getInstance().get(url, timeoutHeaders(timeout));
+    }
+
+    /**
+     * POST wrapper around DownloaderImpl.post() with a custom timeout
+     * (empty request body; SponsorBlock submit/vote uses query parameters).
+     *
+     * @param url     tha url you want to call
+     * @param timeout the timeout you want to have for this request
+     * @return the response
+     * @throws IOException
+     * @throws ReCaptchaException
+     */
+    public static Response post(
+            final String url,
+            final int timeout)
+            throws IOException, ReCaptchaException {
+        return DownloaderImpl.getInstance().post(url, timeoutHeaders(timeout),
+                new byte[0]);
+    }
+
+    private static Map<String, List<String>> timeoutHeaders(final int timeout) {
         final Map<String, List<String>> headers = new HashMap<>();
         headers.put(CUSTOM_TIMEOUT, Collections.singletonList(String.valueOf(timeout)));
-        return DownloaderImpl.getInstance().get(url, headers);
+        return headers;
     }
 
     public static Optional<Interceptor> getInterceptor(
