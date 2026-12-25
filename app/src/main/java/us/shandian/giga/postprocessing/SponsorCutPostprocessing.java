@@ -74,6 +74,10 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     private static final double UNCHANGED_SLACK_SECONDS = 0.5;
     private static final String WORK_DIRECTORY_PREFIX = "sponsorcut_";
     private static final String REPORT_FILE_NAME = "SponsorCut-last-error.txt";
+    private static final String CONTAINER_MP4 = "mp4";
+    private static final String CONTAINER_WEBM = "webm";
+    private static final String CONTAINER_MP3 = "mp3";
+    private static final String CONTAINER_OGG = "ogg";
     // Stream-copy cuts and concat are silent at -loglevel error and can
     // run for minutes on large parts; the 30 s default watchdog would
     // falsely kill them.
@@ -209,44 +213,6 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         }
     }
 
-    public static boolean isPreflightCompatible(@NonNull final String extension,
-                                                @NonNull final String streamKind,
-                                                final String videoCodec,
-                                                final String audioCodec) {
-        final String ext = extension.toLowerCase(Locale.ROOT);
-        final String video = normalizeCodec(videoCodec);
-        final String audio = normalizeCodec(audioCodec);
-
-        if ("audio".equals(streamKind)) {
-            if ("mp4".equals(ext) || "m4a".equals(ext)) {
-                return "aac".equals(audio);
-            }
-            if ("mp3".equals(ext)) {
-                return "mp3".equals(audio);
-            }
-            if ("ogg".equals(ext) || "opus".equals(ext)) {
-                return "opus".equals(audio) || "vorbis".equals(audio);
-            }
-            return "webm".equals(ext) && ("opus".equals(audio) || "vorbis".equals(audio));
-        }
-
-        if ("mp4".equals(ext)) {
-            return "h264".equals(video)
-                    && (!"both".equals(streamKind)
-                        || audio == null
-                        || audio.isEmpty()
-                        || "aac".equals(audio));
-        }
-        if ("webm".equals(ext)) {
-            return isWebmVideo(video)
-                    && (!"both".equals(streamKind)
-                        || audio == null
-                        || audio.isEmpty()
-                        || isWebmAudio(audio));
-        }
-        return false;
-    }
-
     public boolean hasHlsDelegate() {
         return delegate instanceof BraveFromHlsRemuxer;
     }
@@ -307,15 +273,14 @@ public final class SponsorCutPostprocessing extends Postprocessing {
             initializeWorkDirectory();
             checkCancelled();
 
-            final String extension = getExtension(mission.storage.getName());
-            input = new File(workDirectory, "original." + extension);
-            final File staged = new File(workDirectory, "cleaned." + extension);
+            input = new File(workDirectory, "original.media");
+            final File staged = new File(workDirectory, "cleaned.media");
 
             copyStorageToFile(mission, input);
             logDebug("Staged original: " + input.length() + " bytes");
 
-            final RawMediaInfo sourceInfo = probe(input, extension);
-            validateSource(sourceInfo, extension);
+            final RawMediaInfo sourceInfo = probe(input);
+            final String container = requireSupportedContainer(sourceInfo);
 
             final List<Interval> cuts = clampIntervals(sourceInfo.durationSeconds);
             final List<Interval> retained = retainedIntervals(cuts, sourceInfo.durationSeconds);
@@ -329,13 +294,13 @@ public final class SponsorCutPostprocessing extends Postprocessing {
                         "SponsorBlock intervals remove the complete media duration");
             }
 
-            runCut(mission, input, staged, retained);
+            runCut(mission, input, staged, retained, container);
             checkCancelled();
 
-            final RawMediaInfo outputInfo = probe(staged, extension);
+            final RawMediaInfo outputInfo = probe(staged);
             try {
                 validateOutput(outputInfo, sourceInfo, retained, sourceInfo.durationSeconds,
-                        extension, streamKind);
+                        streamKind);
             } catch (SponsorCutException validationError) {
                 mission.psDegradedMessage = context.getString(
                         org.schabi.newpipe.R.string.sponsor_cut_failed_note);
@@ -400,17 +365,17 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     }
 
     private void runCut(final DownloadMission mission, final File input, final File staged,
-                        final List<Interval> retained) throws IOException {
+                        final List<Interval> retained, final String container)
+            throws IOException {
         final ArrayList<File> parts = new ArrayList<>(retained.size());
         for (int i = 0; i < retained.size(); i++) {
             checkCancelled();
             final Interval range = retained.get(i);
             final File part = new File(workDirectory,
-                    String.format(Locale.ROOT, "part-%04d.%s", i,
-                            getExtension(staged.getName())));
+                    String.format(Locale.ROOT, "part-%04d.%s", i, container));
             // Slow seek is intentionally unwired for Rumble; fast seek is used.
             final List<String> command = buildPartCommand(range, input.getAbsolutePath(),
-                    part.getAbsolutePath(), streamKind, false);
+                    part.getAbsolutePath(), streamKind, false, container);
             execute(mission, command, (double) (i + 1) / retained.size());
             if (!part.isFile() || part.length() == 0) {
                 throw new SponsorCutException(
@@ -434,19 +399,13 @@ public final class SponsorCutPostprocessing extends Postprocessing {
                 "-f", "concat", "-safe", "0", "-i", concatList.getAbsolutePath()));
         addMaps(concatCommand, streamKind);
         concatCommand.addAll(Arrays.asList("-c", "copy", "-avoid_negative_ts", "make_zero",
-                staged.getAbsolutePath()));
+                "-f", container, staged.getAbsolutePath()));
         execute(mission, concatCommand, 1.0);
     }
 
     static List<String> buildPartCommand(final Interval range, final String inputPath,
-                                         final String outputPath, final String streamKind) {
-        return buildPartCommand(range, inputPath, outputPath, streamKind,
-                inputPath.toLowerCase(Locale.ROOT).endsWith(".ts"));
-    }
-
-    static List<String> buildPartCommand(final Interval range, final String inputPath,
                                          final String outputPath, final String streamKind,
-                                         final boolean slowSeek) {
+                                         final boolean slowSeek, final String format) {
         final ArrayList<String> command = new ArrayList<>(Arrays.asList(
                 "-hide_banner", "-loglevel", "error", "-y"));
 
@@ -464,7 +423,7 @@ public final class SponsorCutPostprocessing extends Postprocessing {
 
         addMaps(command, streamKind);
         command.addAll(Arrays.asList("-c", "copy", "-avoid_negative_ts", "make_zero",
-                outputPath));
+                "-f", format, outputPath));
         return command;
     }
 
@@ -531,7 +490,7 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         }
     }
 
-    private RawMediaInfo probe(final File file, final String extension) throws IOException {
+    private RawMediaInfo probe(final File file) throws IOException {
         if (!file.isFile() || file.length() == 0) {
             throw new SponsorCutException(
                     "Media file is missing or empty");
@@ -572,27 +531,65 @@ public final class SponsorCutPostprocessing extends Postprocessing {
             retriever.release();
         }
 
-        return new RawMediaInfo(extension, duration, videoCodecs, audioCodecs);
+        return new RawMediaInfo(duration, videoCodecs, audioCodecs);
     }
 
-    private void validateSource(final RawMediaInfo info, final String extension)
+    /**
+     * Derives the output container purely from the probed codecs: for
+     * stream-copy cutting the input container is irrelevant (ffmpeg
+     * demuxes by content), the output muxer just has to accept the
+     * codec set. Returns {@code null} when no supported container fits.
+     */
+    static String containerFor(final String streamKind,
+                               final List<String> videoCodecs,
+                               final List<String> audioCodecs) {
+        final String video = videoCodecs.isEmpty() ? "" : videoCodecs.get(0);
+        final String audio = audioCodecs.isEmpty() ? "" : audioCodecs.get(0);
+        if ("audio".equals(streamKind)) {
+            if ("aac".equals(audio)) {
+                return CONTAINER_MP4;
+            }
+            if ("mp3".equals(audio)) {
+                return CONTAINER_MP3;
+            }
+            if ("opus".equals(audio) || "vorbis".equals(audio)) {
+                return CONTAINER_OGG;
+            }
+            return null;
+        }
+        if ("video".equals(streamKind)) {
+            if ("h264".equals(video)) {
+                return CONTAINER_MP4;
+            }
+            return isWebmVideo(video) ? CONTAINER_WEBM : null;
+        }
+        // "both"
+        if ("h264".equals(video) && (audio.isEmpty() || "aac".equals(audio))) {
+            return CONTAINER_MP4;
+        }
+        if (isWebmVideo(video) && (audio.isEmpty() || isWebmAudio(audio))) {
+            return CONTAINER_WEBM;
+        }
+        return null;
+    }
+
+    private String requireSupportedContainer(final RawMediaInfo info)
             throws SponsorCutException {
         if (!Double.isFinite(info.durationSeconds) || info.durationSeconds <= MIN_DURATION_SECONDS) {
             throw new SponsorCutException(
                     "Source media duration is invalid");
         }
-        final String video = firstExpectedCodec(info.videoCodecs, "video");
-        final String audio = firstExpectedCodec(info.audioCodecs, "audio");
-        if (!isPreflightCompatible(extension, streamKind, video, audio)
-                || !hasExpectedStreams(info, streamKind)) {
+        final String container = containerFor(streamKind, info.videoCodecs, info.audioCodecs);
+        if (container == null || !hasExpectedStreams(info, streamKind)) {
             throw new SponsorCutException(
                     "Selected media format is not supported by Fast cutting");
         }
+        return container;
     }
 
     static void validateOutput(final RawMediaInfo output, final RawMediaInfo source,
                                final List<Interval> retained, final double sourceDuration,
-                               final String extension, final String streamKind)
+                               final String streamKind)
             throws SponsorCutException {
         final double expectedDuration = retained.stream()
                 .mapToDouble(interval -> interval.endMs - interval.startMs).sum() / 1000.0;
@@ -624,13 +621,6 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         final boolean hasAudio = !info.audioCodecs.isEmpty();
         return (!("video".equals(streamKind) || "both".equals(streamKind)) || hasVideo)
                 && (!("audio".equals(streamKind) || "both".equals(streamKind)) || hasAudio);
-    }
-
-    private String firstExpectedCodec(final List<String> codecs, final String type) {
-        final boolean expected = "video".equals(type)
-                ? "video".equals(streamKind) || "both".equals(streamKind)
-                : "audio".equals(streamKind) || "both".equals(streamKind);
-        return expected && !codecs.isEmpty() ? codecs.get(0) : null;
     }
 
     private static List<String> expectedCodecs(final RawMediaInfo info,
@@ -842,18 +832,6 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         return "opus".equals(codec) || "vorbis".equals(codec);
     }
 
-    private static String getExtension(final String name) {
-        final int dot = name.lastIndexOf('.');
-        if (dot < 0 || dot == name.length() - 1) {
-            throw new IllegalArgumentException("Downloaded filename has no supported media extension");
-        }
-        final String extension = name.substring(dot + 1).toLowerCase(Locale.ROOT);
-        if (!Arrays.asList("mp4", "m4a", "webm", "mp3", "ogg", "opus").contains(extension)) {
-            throw new IllegalArgumentException("Unsupported media extension: " + extension);
-        }
-        return extension;
-    }
-
     private static boolean isSymlink(final File file) {
         if (file == null) {
             return false;
@@ -909,14 +887,12 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     }
 
     static final class RawMediaInfo {
-        final String format;
         final double durationSeconds;
         final List<String> videoCodecs;
         final List<String> audioCodecs;
 
-        RawMediaInfo(final String format, final double durationSeconds,
+        RawMediaInfo(final double durationSeconds,
                      final List<String> videoCodecs, final List<String> audioCodecs) {
-            this.format = format;
             this.durationSeconds = durationSeconds;
             this.videoCodecs = videoCodecs;
             this.audioCodecs = audioCodecs;
