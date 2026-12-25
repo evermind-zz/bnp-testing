@@ -17,12 +17,14 @@ import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
 import com.google.android.exoplayer2.ui.PlayerView;
+import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
 
 import org.schabi.newpipe.player.LocalPlayer;
 import org.schabi.newpipe.player.LocalPlayerListener;
 import org.schabi.newpipe.player.helper.PlaybackParameterDialog;
+
 import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.util.VideoSegment;
 
@@ -145,8 +147,15 @@ public class LocalPlayerActivity extends AppCompatActivity implements Player.Lis
                     final double startTime = itemObject.getDouble("start");
                     final double endTime = itemObject.getDouble("end");
                     final String category = itemObject.getString("category");
+                    final SegmentCategory sponsorBlockCategory;
+                    try {
+                        sponsorBlockCategory = SegmentCategory.fromApiName(category);
+                    } catch (final IllegalArgumentException e) {
+                        continue;
+                    }
 
-                    final VideoSegment segment = new VideoSegment(startTime, endTime, category);
+                    final VideoSegment segment =
+                            new VideoSegment(startTime, endTime, sponsorBlockCategory);
                     result.add(segment);
                 }
             } catch (final Exception e) {

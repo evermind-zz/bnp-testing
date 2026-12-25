@@ -9,6 +9,7 @@ import androidx.preference.PreferenceManager;
 import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
+import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 
 import org.schabi.newpipe.brave.feature.sponsorblock.SkipSegmentFetcher;
@@ -92,7 +93,7 @@ public final class SponsorBlockUtils {
                 segments.add(new VideoSegment(
                         Math.round(segment.startTime),
                         Math.round(segment.endTime),
-                        segment.category.getApiName()));
+                        segment.category));
             }
             return segments.toArray(new VideoSegment[0]);
         } catch (final Exception e) {
@@ -148,20 +149,23 @@ public final class SponsorBlockUtils {
         final ArrayList<VideoSegment> segments = new ArrayList<>(result.segments.length);
         for (final VideoSegment segment : result.segments) {
             segments.add(new VideoSegment(
-                    segment.startTime, segment.endTime, segment.category.getApiName()));
+                    segment.startTime, segment.endTime, segment.category));
         }
         return segments.toArray(new VideoSegment[0]);
     }
 
     static Integer parseSegmentCategory(
-            final String category,
+            final SegmentCategory category,
             final Context context,
             final SharedPreferences prefs
     ) {
+        if (category == null) {
+            return null;
+        }
         String key;
         final String colorStr;
         switch (category) {
-            case "sponsor":
+            case SPONSOR:
                 key = context.getString(R.string.sponsor_block_category_sponsor_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_sponsor_color_key);
@@ -171,7 +175,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "intro":
+            case INTRO:
                 key = context.getString(R.string.sponsor_block_category_intro_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_intro_color_key);
@@ -181,7 +185,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "outro":
+            case OUTRO:
                 key = context.getString(R.string.sponsor_block_category_outro_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_outro_color_key);
@@ -191,7 +195,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "interaction":
+            case INTERACTION:
                 key = context.getString(R.string.sponsor_block_category_interaction_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_interaction_color_key);
@@ -201,7 +205,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "selfpromo":
+            case SELF_PROMO:
                 key = context.getString(R.string.sponsor_block_category_self_promo_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_self_promo_color_key);
@@ -211,7 +215,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "music_offtopic":
+            case NON_MUSIC:
                 key = context.getString(R.string.sponsor_block_category_non_music_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_non_music_color_key);
@@ -221,7 +225,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "preview":
+            case PREVIEW:
                 key = context.getString(R.string.sponsor_block_category_preview_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_preview_color_key);
@@ -231,7 +235,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "filler":
+            case FILLER:
                 key = context.getString(R.string.sponsor_block_category_filler_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_filler_color_key);
@@ -241,7 +245,7 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
-            case "hook":
+            case HOOK:
                 key = context.getString(R.string.sponsor_block_category_hook_key);
                 if (prefs.getBoolean(key, false)) {
                     key = context.getString(R.string.sponsor_block_category_hook_color_key);
@@ -251,9 +255,39 @@ public final class SponsorBlockUtils {
                             : Color.parseColor(colorStr);
                 }
                 break;
+            default:
+                return null;
         }
-
         return null;
+    }
+
+    public static String getSkipToastText(final Context context,
+                                          final SegmentCategory category) {
+        if (category == null) {
+            return "";
+        }
+        switch (category) {
+            case SPONSOR:
+                return context.getString(R.string.sponsor_block_skip_sponsor_toast);
+            case INTRO:
+                return context.getString(R.string.sponsor_block_skip_intro_toast);
+            case OUTRO:
+                return context.getString(R.string.sponsor_block_skip_outro_toast);
+            case INTERACTION:
+                return context.getString(R.string.sponsor_block_skip_interaction_toast);
+            case SELF_PROMO:
+                return context.getString(R.string.sponsor_block_skip_self_promo_toast);
+            case NON_MUSIC:
+                return context.getString(R.string.sponsor_block_skip_non_music_toast);
+            case PREVIEW:
+                return context.getString(R.string.sponsor_block_skip_preview_toast);
+            case FILLER:
+                return context.getString(R.string.sponsor_block_skip_filler_toast);
+            case HOOK:
+                return context.getString(R.string.sponsor_block_skip_hook_toast);
+            default:
+                return "";
+        }
     }
 
     public static SegmentFetchResult fetchSegments(final Context context,
@@ -334,12 +368,12 @@ public final class SponsorBlockUtils {
         for (final VideoSegment segment : segments) {
             Integer color = parseSegmentCategory(segment.category, context, prefs);
 
-            // MuxCut categories are not guaranteed to match SponsorBlock's names.
-            // For Rumble, fall back to the sponsor category so fetched segments
-            // remain visible on the seekbar.
+            // For Rumble (no server-side category filter), fall back to the
+            // sponsor color if the parsed category is not enabled so fetched
+            // segments remain visible on the seekbar.
             if (color == null && currentItem.getUrl() != null
                     && currentItem.getUrl().contains("rumble.com")) {
-                color = parseSegmentCategory("sponsor", context, prefs);
+                color = parseSegmentCategory(SegmentCategory.SPONSOR, context, prefs);
             }
 
             // if null, then this category should not be marked

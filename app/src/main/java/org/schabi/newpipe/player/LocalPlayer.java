@@ -20,6 +20,7 @@ import com.google.android.exoplayer2.upstream.DefaultDataSourceFactory;
 import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.player.helper.PlayerHelper;
+import org.schabi.newpipe.util.SponsorBlockUtils;
 import org.schabi.newpipe.util.VideoSegment;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -294,48 +295,9 @@ public class LocalPlayer implements com.google.android.exoplayer2.Player.Listene
 
         if (mPrefs.getBoolean(
                 context.getString(R.string.sponsor_block_notifications_key), false)) {
-            String toastText = "";
-
-            switch (segment.category) {
-                case "sponsor":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_sponsor_toast);
-                    break;
-                case "intro":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_intro_toast);
-                    break;
-                case "outro":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_outro_toast);
-                    break;
-                case "interaction":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_interaction_toast);
-                    break;
-                case "selfpromo":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_self_promo_toast);
-                    break;
-                case "music_offtopic":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_non_music_toast);
-                    break;
-                case "preview":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_preview_toast);
-                    break;
-                case "filler":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_filler_toast);
-                    break;
-                case "hook":
-                    toastText = context
-                            .getString(R.string.sponsor_block_skip_hook_toast);
-                    break;
-            }
-
-            Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show();
+            Toast.makeText(context,
+                    SponsorBlockUtils.getSkipToastText(context, segment.category),
+                    Toast.LENGTH_SHORT).show();
         }
     }
 

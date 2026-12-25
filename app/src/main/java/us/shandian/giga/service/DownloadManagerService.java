@@ -466,7 +466,7 @@ public class DownloadManagerService extends BraveDownloadManagerService {
                     writer.object()
                             .value("start", segment.startTime)
                             .value("end", segment.endTime)
-                            .value("category", segment.category)
+                            .value("category", segment.category.getApiName())
                             .end();
                 }
                 writer.end().end();
