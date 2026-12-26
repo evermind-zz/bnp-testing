@@ -73,6 +73,7 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     private static final double VALIDATION_TOLERANCE_FRACTION = 0.12;
     private static final double UNCHANGED_MIN_REMOVED_SECONDS = 1.0;
     private static final double UNCHANGED_SLACK_SECONDS = 0.5;
+    private static final int HEADER_PROBE_BYTES = 32;
     private static final String WORK_DIRECTORY_PREFIX = "sponsorcut_";
     private static final String REPORT_FILE_NAME = "SponsorCut-last-error.txt";
     private static final String CONTAINER_MP4 = "mp4";
@@ -498,6 +499,29 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         }
     }
 
+    /**
+     * Reads the first bytes of a file as lower-case hex, for inclusion in
+     * failure messages so the actual container can be identified from a
+     * user report (the codec set alone does not always reveal it).
+     */
+    private static String readHeaderHex(final File file) {
+        final byte[] header = new byte[HEADER_PROBE_BYTES];
+        try (FileInputStream input = new FileInputStream(file)) {
+            final int read = input.read(header);
+            if (read < 1) {
+                return "";
+            }
+            final StringBuilder hex = new StringBuilder(read * 2);
+            for (int i = 0; i < read; i++) {
+                hex.append(Character.forDigit((header[i] >> 4) & 0xF, 16));
+                hex.append(Character.forDigit(header[i] & 0xF, 16));
+            }
+            return hex.toString();
+        } catch (final IOException e) {
+            return "";
+        }
+    }
+
     private RawMediaInfo probe(final File file) throws IOException {
         if (!file.isFile() || file.length() == 0) {
             throw new SponsorCutException(
@@ -539,7 +563,7 @@ public final class SponsorCutPostprocessing extends Postprocessing {
             retriever.release();
         }
 
-        return new RawMediaInfo(duration, videoCodecs, audioCodecs);
+        return new RawMediaInfo(duration, videoCodecs, audioCodecs, readHeaderHex(file));
     }
 
     /**
@@ -590,7 +614,11 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         final String container = containerFor(streamKind, info.videoCodecs, info.audioCodecs);
         if (container == null || !hasExpectedStreams(info, streamKind)) {
             throw new SponsorCutException(
-                    "Selected media format is not supported by Fast cutting");
+                    "Selected media format is not supported by Fast cutting"
+                            + " [header=" + info.headerHex
+                            + ", video=" + info.videoCodecs
+                            + ", audio=" + info.audioCodecs
+                            + ", kind=" + streamKind + "]");
         }
         return container;
     }
@@ -619,6 +647,8 @@ public final class SponsorCutPostprocessing extends Postprocessing {
                             + ", srcVideo=" + source.videoCodecs
                             + ", outAudio=" + output.audioCodecs
                             + ", srcAudio=" + source.audioCodecs
+                            + ", outHeader=" + output.headerHex
+                            + ", srcHeader=" + source.headerHex
                             + ", kind=" + streamKind + "]");
         }
     }
@@ -898,12 +928,15 @@ public final class SponsorCutPostprocessing extends Postprocessing {
         final double durationSeconds;
         final List<String> videoCodecs;
         final List<String> audioCodecs;
+        final String headerHex;
 
         RawMediaInfo(final double durationSeconds,
-                     final List<String> videoCodecs, final List<String> audioCodecs) {
+                     final List<String> videoCodecs, final List<String> audioCodecs,
+                     final String headerHex) {
             this.durationSeconds = durationSeconds;
             this.videoCodecs = videoCodecs;
             this.audioCodecs = audioCodecs;
+            this.headerHex = headerHex;
         }
     }
 
