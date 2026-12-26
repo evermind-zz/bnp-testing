@@ -81,26 +81,26 @@ public final class SponsorBlockUtils {
         settings.apiUrl = prefs.getString(context.getString(
                 isRumble ? R.string.muxcut_api_url_key
                         : R.string.sponsor_block_api_url_key), null);
-        // MuxCut has no server-side category filter, so request all categories;
-        // playback/download policy decides what to show or cut.
-        settings.includeSponsorCategory = isRumble || prefs.getBoolean(context
+        // The same category prefs apply to every provider. MuxCut has no
+        // server-side category filter, so MuxCutProvider applies these flags
+        // client-side after fetching the complete set.
+        settings.includeSponsorCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_sponsor_key), false);
-        settings.includeIntroCategory = isRumble || prefs.getBoolean(context
+        settings.includeIntroCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_intro_key), false);
-        settings.includeOutroCategory = isRumble || prefs.getBoolean(context
+        settings.includeOutroCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_outro_key), false);
-        settings.includeInteractionCategory = isRumble || prefs.getBoolean(context
+        settings.includeInteractionCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_interaction_key), false);
-        settings.includeHighlightCategory = isRumble;
-        settings.includeSelfPromoCategory = isRumble || prefs.getBoolean(context
+        settings.includeSelfPromoCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_self_promo_key), false);
-        settings.includeMusicCategory = isRumble || prefs.getBoolean(context
+        settings.includeMusicCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_non_music_key), false);
-        settings.includePreviewCategory = isRumble || prefs.getBoolean(context
+        settings.includePreviewCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_preview_key), false);
-        settings.includeFillerCategory = isRumble || prefs.getBoolean(context
+        settings.includeFillerCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_filler_key), false);
-        settings.includeHookCategory = isRumble || prefs.getBoolean(context
+        settings.includeHookCategory = prefs.getBoolean(context
                 .getString(R.string.sponsor_block_category_hook_key), false);
         return settings;
     }
@@ -323,15 +323,7 @@ public final class SponsorBlockUtils {
         }
 
         for (final VideoSegment segment : segments) {
-            Integer color = parseSegmentCategory(segment.category, context, prefs);
-
-            // For Rumble (no server-side category filter), fall back to the
-            // sponsor color if the parsed category is not enabled so fetched
-            // segments remain visible on the seekbar.
-            if (color == null
-                    && currentItem.getServiceId() == ServiceList.Rumble.getServiceId()) {
-                color = parseSegmentCategory(SegmentCategory.SPONSOR, context, prefs);
-            }
+            final Integer color = parseSegmentCategory(segment.category, context, prefs);
 
             // if null, then this category should not be marked
             if (color == null) {
