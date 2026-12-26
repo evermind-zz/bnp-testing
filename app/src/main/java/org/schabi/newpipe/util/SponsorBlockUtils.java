@@ -11,6 +11,7 @@ import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;
 import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecision;
 import com.github.bravepipeproject.skipproviders.segments.skip.SkipDecider;
+import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
@@ -106,13 +107,16 @@ public final class SponsorBlockUtils {
     }
 
     /**
-     * @return segments with a positive duration (drops malformed rows)
+     * @param segments segments to filter
+     * @return SKIP segments with a positive duration (drops malformed rows
+     *         and POI/highlight segments, which are never skipped or cut)
      */
     public static VideoSegment[] filterUsableSegments(
             final VideoSegment[] segments) {
         final ArrayList<VideoSegment> usable = new ArrayList<>(segments.length);
         for (final VideoSegment segment : segments) {
-            if (segment.endTime > segment.startTime) {
+            if (segment.action == SegmentAction.SKIP
+                    && segment.endTime > segment.startTime) {
                 usable.add(segment);
             }
         }
