@@ -21,6 +21,8 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 import com.github.evermindzz.slimhls.converter.RunFFmpeg;
 
 import org.json.JSONArray;
@@ -29,7 +31,6 @@ import org.json.JSONObject;
 import org.schabi.newpipe.App;
 import org.schabi.newpipe.BuildConfig;
 import org.schabi.newpipe.streams.io.SharpStream;
-import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -155,6 +156,9 @@ public final class SponsorCutPostprocessing extends Postprocessing {
     public static List<Interval> fromVideoSegments(@NonNull final VideoSegment[] segments) {
         final ArrayList<Interval> cuts = new ArrayList<>(segments.length);
         for (final VideoSegment segment : segments) {
+            if (segment == null || segment.action != SegmentAction.SKIP) {
+                continue;
+            }
             cuts.add(new Interval(
                     Math.max(0, (long) segment.startTime),
                     Math.max(0, (long) segment.endTime)));
@@ -171,10 +175,14 @@ public final class SponsorCutPostprocessing extends Postprocessing {
                 || !Arrays.asList("audio", "video", "both").contains(streamKind)) {
             throw new IllegalArgumentException("Invalid SponsorCut payload metadata");
         }
+        final List<Interval> normalized = normalize(inputIntervals);
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("SponsorBlock payload has no SKIP intervals");
+        }
         final JSONObject object = new JSONObject();
         final JSONArray segments = new JSONArray();
         try {
-            for (Interval interval : normalize(inputIntervals)) {
+            for (Interval interval : normalized) {
                 final JSONArray pair = new JSONArray();
                 pair.put(interval.startMs);
                 pair.put(interval.endMs);
