@@ -130,6 +130,23 @@ open class App : BraveCommonApp(),
 
         YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
 
+        // Execute extractor JavaScript (signature/throttling) in QuickJS-NG running the
+        // yt-dlp EJS solver for the n parameter (hot instance + disk cache of preprocessed
+        // player solver). The WebView EJS interpreter is the fallback for throttling;
+        // non-throttling JS keeps Rhino as a last resort.
+        try {
+            val webViewInterpreter =
+                org.schabi.newpipe.brave.feature.sabr.javascript.WebViewJavaScriptInterpreter(this)
+            org.schabi.newpipe.brave.feature.sabr.javascript.DokarQuickJsInterpreter
+                .WebViewJavaScriptInterpreterFallback.delegate = webViewInterpreter
+            org.schabi.newpipe.extractor.utils.JavaScript
+                .setExternalJavaScriptInterpreter(
+                    org.schabi.newpipe.brave.feature.sabr.javascript.DokarQuickJsInterpreter(this)
+                )
+        } catch (ignored: Throwable) {
+            // Rhino fallback remains in effect.
+        }
+
         // SABR support preferences (Brave settings, YouTube SABR section):
         // sabr_enabled = fallback, sabr_always = prefer SABR (MWEB) always.
         val sabrKey = getString(R.string.sabr_enabled_key)
