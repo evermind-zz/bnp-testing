@@ -50,6 +50,30 @@
 
     <PreferenceCategory
         android:layout="@layout/settings_category_header_layout"
+        android:title="@string/brave_settings_sabr_category_title"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="@string/sabr_enabled_key"
+            android:summary="@string/sabr_enabled_summary"
+            android:title="@string/sabr_enabled_title"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:dependency="@string/sabr_enabled_key"
+            android:key="@string/sabr_always_key"
+            android:summary="@string/sabr_always_summary"
+            android:title="@string/sabr_always_title"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:layout="@layout/settings_category_header_layout"
         android:title="@string/settings_category_comment_view_handling_title"
         app:singleLineTitle="false"
         app:iconSpaceReserved="false">

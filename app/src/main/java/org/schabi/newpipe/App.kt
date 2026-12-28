@@ -2,6 +2,7 @@ package org.schabi.newpipe
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -60,6 +61,9 @@ import org.schabi.newpipe.util.potoken.PoTokenProviderImpl
 open class App :
     BraveCommonApp(),
     SingletonImageLoader.Factory {
+
+    private var sabrPrefListener:
+        SharedPreferences.OnSharedPreferenceChangeListener? = null
     var isFirstRun = false
         private set
     var notificationsRequested = false
@@ -125,6 +129,30 @@ open class App :
         BraveDownloaderImplUtils.CONFIG.registerOnChanged(applicationContext)
 
         YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
+
+        // SABR support preferences (Brave settings, YouTube SABR section):
+        // sabr_enabled = fallback, sabr_always = prefer SABR (MWEB) always.
+        val sabrKey = getString(R.string.sabr_enabled_key)
+        val sabrAlwaysKey = getString(R.string.sabr_always_key)
+        fun applySabrMode() {
+            val currentPrefs = PreferenceManager.getDefaultSharedPreferences(this)
+            YoutubeStreamExtractor.setSabrMode(
+                when {
+                    !currentPrefs.getBoolean(sabrKey, true) ->
+                        YoutubeStreamExtractor.SABR_MODE_DISABLED
+                    currentPrefs.getBoolean(sabrAlwaysKey, false) ->
+                        YoutubeStreamExtractor.SABR_MODE_ALWAYS
+                    else -> YoutubeStreamExtractor.SABR_MODE_FALLBACK
+                }
+            )
+        }
+        applySabrMode()
+        sabrPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == sabrKey || key == sabrAlwaysKey) {
+                applySabrMode()
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(sabrPrefListener)
     }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader

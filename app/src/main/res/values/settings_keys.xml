@@ -1537,6 +1537,8 @@
     <string name="disabled_media_tunneling_automatically_key">disabled_media_tunneling_automatically_key</string>
     <string name="media_tunneling_device_blacklist_version">media_tunneling_device_blacklist_version</string>
     <string name="use_exoplayer_decoder_fallback_key">use_exoplayer_decoder_fallback_key</string>
+    <string name="sabr_enabled_key">sabr_enabled</string>
+    <string name="sabr_always_key">sabr_always</string>
     <string name="always_use_exoplayer_set_output_surface_workaround_key">always_use_exoplayer_set_output_surface_workaround_key</string>
 
     <!-- Image quality -->
