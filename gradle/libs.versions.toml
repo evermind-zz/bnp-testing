@@ -4,6 +4,7 @@
 #
 
 [versions]
+mozilla-rhino = "1.8.1"
 about-libraries = "15.3.0"
 acra = "5.14.2"
 activity = "1.13.0"
@@ -177,6 +178,7 @@ squareup-okhttp-brotli = { module = "com.squareup.okhttp3:okhttp-brotli", versio
 touchlab-kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 zacsweers-autoservice-compiler = { module = "dev.zacsweers.autoservice:auto-service-ksp", version.ref = "autoservice-zacsweers" }
 
+mozilla-rhino-core = { module = "org.mozilla:rhino", version.ref = "mozilla-rhino" }
 [plugins]
 about-libraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "about-libraries" }
 android-application = { id = "com.android.application", version.ref = "agp" }
