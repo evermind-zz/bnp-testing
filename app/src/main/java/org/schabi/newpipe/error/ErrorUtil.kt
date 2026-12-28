@@ -16,6 +16,7 @@ import androidx.fragment.app.Fragment
 import androidx.preference.PreferenceManager
 import com.google.android.material.snackbar.Snackbar
 import org.schabi.newpipe.MainActivity
+import org.schabi.newpipe.brave.feature.sabr.SabrUi
 import org.schabi.newpipe.R
 
 /**
@@ -172,6 +173,7 @@ class ErrorUtil {
             if (getIsErrorReportsDisabled(context)) {
                 return
             }
+            SabrUi.maybeShowEnableHint(context, errorInfo)
 
             if (rootView == null) {
                 // fallback to showing a notification if no root view is available

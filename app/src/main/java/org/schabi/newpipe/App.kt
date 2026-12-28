@@ -155,7 +155,7 @@ open class App :
             val currentPrefs = PreferenceManager.getDefaultSharedPreferences(this)
             YoutubeStreamExtractor.setSabrMode(
                 when {
-                    !currentPrefs.getBoolean(sabrKey, true) ->
+                    !currentPrefs.getBoolean(sabrKey, false) ->
                         YoutubeStreamExtractor.SABR_MODE_DISABLED
                     currentPrefs.getBoolean(sabrAlwaysKey, false) ->
                         YoutubeStreamExtractor.SABR_MODE_ALWAYS
