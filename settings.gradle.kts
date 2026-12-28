@@ -28,10 +28,19 @@ include (":app")
 // We assume, that NewPipe and NewPipe Extractor have the same parent directory.
 // If this is not the case, please change the path in includeBuild().
 
-//includeBuild("../BravePipeExtractor") {
+// includeBuild("../BravePipeExtractor") {
+//     dependencySubstitution {
+//         substitute(module("com.github.bravepipeproject:extractor"))
+//             .using(project(":extractor"))
+//     }
+// }
+
+// SABR resolves via JitPack: com.github.bravepipeproject:Sabr (see extractor/build.gradle.kts).
+// For local Sabr development, uncomment and keep a Sabr checkout next to this repo:
+//includeBuild("../Sabr") {
 //    dependencySubstitution {
-//        substitute(module("com.github.bravepipeproject:extractor"))
-//            .using(project(":extractor"))
+//        substitute(module("com.github.bravepipeproject:Sabr"))
+//            .using(project(":sabr"))
 //    }
 //}
 
