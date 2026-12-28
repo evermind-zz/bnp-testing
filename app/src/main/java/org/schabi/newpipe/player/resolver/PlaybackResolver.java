@@ -35,7 +35,10 @@ import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.schabi.newpipe.player.datasource.NonUriHlsDataSourceFactory;
+import org.schabi.newpipe.player.datasource.SabrDashMediaSource;
+import org.schabi.newpipe.player.datasource.SabrSessionHelper;
 import org.schabi.newpipe.player.helper.PlayerDataSource;
+import org.bravepipe.sabr.SabrStreamInfo;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.mediaitem.StreamInfoTag;
 import org.schabi.newpipe.util.StreamTypeUtil;
@@ -412,6 +415,10 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
                     + stream.getClass().getSimpleName() + " is not supported");
         }
 
+        if (stream.getDeliveryMethod() == DeliveryMethod.SABR) {
+            return buildSabrMediaSource(dataSource, stream, streamInfo, cacheKey, metadata);
+        }
+
         final StreamType streamType = streamInfo.getStreamType();
         if (streamType == StreamType.VIDEO_STREAM) {
             return createYoutubeMediaSourceOfVideoStreamType(dataSource, stream, streamInfo,
@@ -504,6 +511,39 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
             default:
                 throw new ResolverException("Unsupported delivery method for YouTube contents: "
                         + deliveryMethod);
+        }
+    }
+
+    private static MediaSource buildSabrMediaSource(final PlayerDataSource dataSource,
+                                                      final Stream stream,
+                                                      final StreamInfo streamInfo,
+                                                      final String cacheKey,
+                                                      final MediaItemTag metadata)
+            throws ResolverException {
+        final Object info = stream.getDeliveryMethodInfo();
+        if (!(info instanceof SabrStreamInfo)) {
+            throw new ResolverException("SABR stream has no SabrStreamInfo bootstrap data");
+        }
+        final int preferredVideoItag = stream instanceof VideoStream
+                && ((VideoStream) stream).getItagItem() != null
+                ? ((VideoStream) stream).getItagItem().id : 0;
+        final org.schabi.newpipe.player.datasource.SabrSourceSpec spec;
+        try {
+            spec = SabrSessionHelper.createSourceSpec(streamInfo.getId(), preferredVideoItag,
+                    streamInfo.getAudioStreams(), (SabrStreamInfo) info);
+        } catch (final Exception e) {
+            throw new ResolverException("Could not describe SABR source", e);
+        }
+        try {
+            return new SabrDashMediaSource(dataSource.getContext(),
+                    new MediaItem.Builder()
+                            .setTag(metadata)
+                            .setUri(Uri.parse("sabr://" + streamInfo.getId()))
+                            .setCustomCacheKey(cacheKey)
+                            .build(),
+                    spec, dataSource, 0L);
+        } catch (final Exception e) {
+            throw new ResolverException("Could not create SABR media source", e);
         }
     }
 

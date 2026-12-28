@@ -115,8 +115,12 @@ public class VideoPlaybackResolver extends BraveVideoPlaybackResolver {
         }
 
         // Use the audio stream if there is no video stream, or
-        // merge with audio stream in case if video does not contain audio
-        if (audio != null && (video == null || video.isVideoOnly() || audioTrack != null)) {
+        // merge with audio stream in case if video does not contain audio.
+        // SABR video sources already carry their audio track in the same session.
+        final boolean isSabrVideo = video != null && video.getDeliveryMethod()
+                == org.schabi.newpipe.extractor.stream.DeliveryMethod.SABR;
+        if (!isSabrVideo && audio != null
+                && (video == null || video.isVideoOnly() || audioTrack != null)) {
             try {
                 final MediaSource audioSource = PlaybackResolver.buildMediaSource(
                         dataSource, audio, info, PlaybackResolver.cacheKeyOf(info, audio), tag);
