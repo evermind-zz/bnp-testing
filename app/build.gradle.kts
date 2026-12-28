@@ -268,6 +268,8 @@ tasks.register<Checkstyle>("runCheckstyle") {
     exclude("**/BuildConfig.java")
     exclude("main/java/us/shandian/giga/**")
     exclude("braveLegacy/java/us/shandian/giga/**")
+    // Ported from PipePipeClient (SABR playback bridge); upstream style, kept as-is for sync.
+    exclude("**/player/datasource/Sabr*.java")
 
     classpath = configurations.getByName("checkstyle")
 
