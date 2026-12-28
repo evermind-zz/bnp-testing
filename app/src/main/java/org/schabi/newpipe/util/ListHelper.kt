@@ -250,6 +250,7 @@ object ListHelper {
                 (
                     serviceId != youtubeServiceId ||
                         stream.itagItem == null ||
+                        stream.deliveryMethod == DeliveryMethod.SABR ||
                         SUPPORTED_ITAG_IDS.contains(stream.itagItem!!.id)
                     )
         }

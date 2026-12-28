@@ -5,6 +5,7 @@ import static org.schabi.newpipe.MainActivity.DEBUG;
 import android.content.Context;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.google.android.exoplayer2.database.StandaloneDatabaseProvider;
@@ -22,6 +23,9 @@ import com.google.android.exoplayer2.upstream.DefaultHttpDataSource;
 import com.google.android.exoplayer2.upstream.TransferListener;
 import com.google.android.exoplayer2.upstream.cache.LeastRecentlyUsedCacheEvictor;
 import com.google.android.exoplayer2.upstream.cache.SimpleCache;
+import com.google.android.exoplayer2.upstream.FileDataSource;
+import com.google.android.exoplayer2.upstream.cache.CacheDataSink;
+import com.google.android.exoplayer2.upstream.cache.CacheDataSource;
 
 import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeOtfDashManifestCreator;
@@ -65,6 +69,7 @@ public class PlayerDataSource {
     private static SimpleCache cache;
 
 
+    private final android.content.Context context;
     private final int progressiveLoadIntervalBytes;
 
     // Generic Data Source Factories (without or with cache)
@@ -80,6 +85,7 @@ public class PlayerDataSource {
 
     public PlayerDataSource(final Context context,
                             final TransferListener transferListener) {
+        this.context = context.getApplicationContext();
 
         progressiveLoadIntervalBytes = PlayerHelper.getProgressiveLoadIntervalBytes(context);
 
@@ -190,6 +196,31 @@ public class PlayerDataSource {
     }
     //endregion
 
+
+    @NonNull
+    public Context getContext() {
+        return context;
+    }
+
+    /**
+     * Factory for SABR segment data sources: wraps the supplied segment source creation in
+     * the shared ExoPlayer cache (used by the SABR DASH bridge).
+     *
+     * @param upstreamSupplier creates a new SABR segment data source
+     * @param cacheKeyProvider provides the cache key for a data spec
+     * @return a data source factory serving SABR segments through the cache
+     */
+    @NonNull
+    public DataSource.Factory getSabrSegmentDataSourceFactory(
+            @NonNull final java.util.function.Supplier<DataSource> upstreamSupplier,
+            @NonNull final java.util.function.Function<
+                    com.google.android.exoplayer2.upstream.DataSpec, String> cacheKeyProvider) {
+        return () -> new CacheDataSource(cache, upstreamSupplier.get(), new FileDataSource(),
+                new CacheDataSink(cache, PlayerHelper.getPreferredFileSize()),
+                CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR, null,
+                (com.google.android.exoplayer2.upstream.cache.CacheKeyFactory)
+                        dataSpec -> cacheKeyProvider.apply(dataSpec));
+    }
 
     //region Static methods
     private static DefaultDashChunkSource.Factory getDefaultDashChunkSourceFactory(
