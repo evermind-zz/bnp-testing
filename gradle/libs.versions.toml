@@ -4,6 +4,7 @@
 #
 
 [versions]
+mozilla-rhino = "1.8.1"
 acra = "5.13.1"
 agp = "8.13.2"
 appcompat = "1.7.1"
@@ -134,6 +135,7 @@ squareup-leakcanary-watcher = { module = "com.squareup.leakcanary:leakcanary-obj
 squareup-okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 zacsweers-autoservice-compiler = { module = "dev.zacsweers.autoservice:auto-service-ksp", version.ref = "autoservice-zacsweers" }
 
+mozilla-rhino-core = { module = "org.mozilla:rhino", version.ref = "mozilla-rhino" }
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 google-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
