@@ -68,6 +68,14 @@ public class DownloadMissionRecover extends Thread {
     }
 
     private void tryRecover() throws ExtractionException, IOException, HttpError {
+        if (SabrDownloadStreamHelper.containsSabrResource(mMission.recoveryInfo)) {
+            // SABR resources are fetched through a session, not range requests: the
+            // persisted checkpoint in the mission is authoritative. Never validate or
+            // re-resolve URLs over HTTP for SABR (that would wipe the mission).
+            mMission.running = false;
+            mMission.start();
+            return;
+        }
         if (mExtractor == null) {
             try {
                 StreamingService svr = NewPipe.getServiceByUrl(mMission.source);

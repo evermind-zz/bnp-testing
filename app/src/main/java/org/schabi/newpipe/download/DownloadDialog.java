@@ -154,6 +154,22 @@ public class DownloadDialog extends BraveDownloadDialog
         // TODO: Maybe use a custom FragmentFactory instead?
     }
 
+    /** Streams the giga downloader can fetch: progressive HTTP and SABR. */
+    private static <T extends org.schabi.newpipe.extractor.stream.Stream> java.util.List<T>
+            getDownloadableStreams(final java.util.List<T> streams) {
+        final java.util.List<T> result = new java.util.ArrayList<>();
+        if (streams != null) {
+            for (final T stream : streams) {
+                if (stream.getDeliveryMethod() == PROGRESSIVE_HTTP
+                        || stream.getDeliveryMethod()
+                        == org.schabi.newpipe.extractor.stream.DeliveryMethod.SABR) {
+                    result.add(stream);
+                }
+            }
+        }
+        return result;
+    }
+
     /**
      * Create a new download dialog with the video, audio and subtitle streams from the provided
      * stream info. Video streams and video-only streams will be put into a single list menu,
@@ -166,7 +182,7 @@ public class DownloadDialog extends BraveDownloadDialog
         this.currentInfo = info;
 
         final List<AudioStream> audioStreams =
-                getStreamsOfSpecifiedDelivery(info.getAudioStreams(), PROGRESSIVE_HTTP);
+                getDownloadableStreams(info.getAudioStreams());
         final List<List<AudioStream>> groupedAudioStreams =
                 ListHelper.getGroupedAudioStreams(context, audioStreams);
         this.wrappedAudioTracks = new AudioTracksWrapper(groupedAudioStreams, context);
@@ -177,8 +193,8 @@ public class DownloadDialog extends BraveDownloadDialog
         final List<VideoStream> videoStreams = ListHelper.getSortedStreamVideosList(
                 context,
                 braveAddHlsStreams(info,
-                        getStreamsOfSpecifiedDelivery(info.getVideoStreams(), PROGRESSIVE_HTTP)),
-                getStreamsOfSpecifiedDelivery(info.getVideoOnlyStreams(), PROGRESSIVE_HTTP),
+                        getDownloadableStreams(info.getVideoStreams())),
+                getDownloadableStreams(info.getVideoOnlyStreams()),
                 false,
                 // If there are multiple languages available, prefer streams without audio
                 // to allow language selection
@@ -1115,7 +1131,11 @@ public class DownloadDialog extends BraveDownloadDialog
             };
             recoveryInfo = List.of(new MissionRecoveryInfo(selectedStream));
         } else {
-            if (secondaryStream.getDeliveryMethod() != PROGRESSIVE_HTTP) {
+            if (!us.shandian.giga.get.SabrDownloadStreamHelper
+                    .isCompatibleSecondaryStream(selectedStream, secondaryStream)
+                    || (!us.shandian.giga.get.SabrDownloadStreamHelper
+                    .isSabr(selectedStream)
+                    && secondaryStream.getDeliveryMethod() != PROGRESSIVE_HTTP)) {
                 throw new IllegalArgumentException("Unsupported stream delivery format"
                         + secondaryStream.getDeliveryMethod());
             }
