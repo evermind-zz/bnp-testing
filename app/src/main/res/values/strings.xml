@@ -833,10 +833,10 @@
     <string name="settings_category_exoplayer_title">ExoPlayer settings</string>
     <string name="settings_category_exoplayer_summary">Manage some ExoPlayer settings. These changes require a player restart to take effect</string>
     <string name="use_exoplayer_decoder_fallback_title">Use ExoPlayer\'s decoder fallback feature</string>
-    <string name="brave_settings_sabr_category_title">YouTube SABR</string>
-    <string name="sabr_enabled_title">Support YouTube SABR streams</string>
-    <string name="sabr_always_title">Always use SABR for YouTube</string>
-    <string name="sabr_always_summary">Prefer YouTube\'s server-adaptive-bitrate (SABR) streams (MWEB) even when classic streams are available. Requires SABR support above.</string>
+    <string name="brave_settings_sabr_category_title">YouTube SABR (experimental)</string>
+    <string name="sabr_enabled_title">Enable YouTube SABR</string>
+    <string name="sabr_always_title">Always use SABR</string>
+    <string name="sabr_always_summary">Use SABR even when normal YouTube streams are available. This can increase memory, battery and data use, and may be slower to start on older devices.</string>
     <string name="error_sabr_download_failed">SABR download failed</string>
     <string name="error_sabr_download_format">This SABR format cannot be downloaded</string>
     <string name="error_sabr_download_initialization">SABR initialization failed</string>
@@ -846,7 +846,10 @@
     <string name="error_sabr_download_muxing">Could not mux SABR media</string>
     <string name="error_sabr_download_storage">Could not write SABR download</string>
     <string name="error_sabr_download_protocol">SABR protocol error</string>
-    <string name="sabr_enabled_summary">Play and download YouTube streams via YouTube\'s server-adaptive-bitrate (SABR) protocol when classic streams are unavailable (fallback). Disable to hide SABR streams.</string>
+    <string name="sabr_enabled_summary">Use YouTube\'s SABR streaming protocol when normal streams are unavailable. Try this if YouTube videos keep failing to play or download; it may use more memory, battery and data.</string>
+    <string name="sabr_enabled_toast">YouTube SABR enabled. Playback and downloads may use more memory, battery and data, and may start slower on older devices. Turn it off if YouTube works normally.</string>
+    <string name="sabr_always_toast">Always use SABR enabled. SABR will be used even when normal streams are available, which can increase memory, battery and data use.</string>
+    <string name="sabr_enable_hint_toast">YouTube keeps failing. If this happens again, enable YouTube SABR in Settings → Brave settings → YouTube SABR.</string>
     <string name="use_exoplayer_decoder_fallback_summary">Enable this option if you have decoder initialization issues, which falls back to lower-priority decoders if primary decoders initialization fail. This may result in poor playback performance than when using primary decoders</string>
     <string name="always_use_exoplayer_set_output_surface_workaround_title">Always use ExoPlayer\'s video output surface setting workaround</string>
     <string name="always_use_exoplayer_set_output_surface_workaround_summary">This workaround releases and re-instantiates video codecs when a surface change occurs, instead of setting the surface to the codec directly. Already used by ExoPlayer on some devices with this issue, this setting has only an effect on Android 6 and higher\n\nEnabling this option may prevent playback errors when switching the current video player or switching to fullscreen</string>
