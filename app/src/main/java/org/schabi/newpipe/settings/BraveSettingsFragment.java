@@ -1,6 +1,7 @@
 package org.schabi.newpipe.settings;
 
 import android.os.Bundle;
+import android.widget.Toast;
 
 import com.github.logviewer.LogcatActivity;
 
@@ -20,12 +21,38 @@ public class BraveSettingsFragment extends BasePreferenceFragment {
     public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
         addPreferencesFromResourceRegistry();
         setupLogcatViewer();
+        setupSabrPreferences();
     }
 
     @Override
     public boolean onPreferenceTreeClick(@NonNull final Preference preference) {
         App.getInstance().getExtractorSettings().initExtractorConfig();
         return super.onPreferenceTreeClick(preference);
+    }
+
+    private void setupSabrPreferences() {
+        final Preference enabledPref = findPreference(requireContext().getString(
+                R.string.sabr_enabled_key));
+        if (enabledPref != null) {
+            enabledPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                if (Boolean.TRUE.equals(newValue)) {
+                    Toast.makeText(preference.getContext(),
+                            R.string.sabr_enabled_toast, Toast.LENGTH_LONG).show();
+                }
+                return true;
+            });
+        }
+        final Preference alwaysPref = findPreference(requireContext().getString(
+                R.string.sabr_always_key));
+        if (alwaysPref != null) {
+            alwaysPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                if (Boolean.TRUE.equals(newValue)) {
+                    Toast.makeText(preference.getContext(),
+                            R.string.sabr_always_toast, Toast.LENGTH_LONG).show();
+                }
+                return true;
+            });
+        }
     }
 
     private void setupLogcatViewer() {
