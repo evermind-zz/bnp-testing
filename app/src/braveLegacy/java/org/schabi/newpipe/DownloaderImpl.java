@@ -10,6 +10,8 @@ import org.schabi.newpipe.error.ReCaptchaActivity;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Request;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.downloader.StreamingResponse;
+import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 import org.schabi.newpipe.util.InfoCache;
 import org.schabi.newpipe.util.BraveOkHttpTlsHelper;
@@ -148,6 +150,81 @@ public final class DownloaderImpl extends Downloader {
         } catch (final ReCaptchaException e) {
             throw new IOException(e);
         }
+    }
+
+    @Override
+    public StreamingResponse getStreaming(final String url,
+                                          @Nullable final Map<String, List<String>> headers,
+                                          @Nullable final Localization localization)
+            throws IOException, ReCaptchaException {
+        return executeStreaming(Request.newBuilder().get(url).headers(headers)
+                .localization(localization).build(), client);
+    }
+
+    @Override
+    public StreamingResponse getStreaming(final String url,
+                                          @Nullable final Map<String, List<String>> headers,
+                                          @Nullable final Localization localization,
+                                          final long timeoutMs)
+            throws IOException, ReCaptchaException {
+        final OkHttpClient boundedClient = client.newBuilder()
+                .callTimeout(Math.max(1L, timeoutMs), TimeUnit.MILLISECONDS)
+                .connectTimeout(Math.max(1L, timeoutMs), TimeUnit.MILLISECONDS)
+                .readTimeout(Math.max(1L, timeoutMs), TimeUnit.MILLISECONDS)
+                .build();
+        return executeStreaming(Request.newBuilder().get(url).headers(headers)
+                .localization(localization).build(), boundedClient);
+    }
+
+    @Override
+    public StreamingResponse postStreaming(final String url,
+                                           @Nullable final Map<String, List<String>> headers,
+                                           @Nullable final byte[] dataToSend,
+                                           @Nullable final Localization localization)
+            throws IOException, ReCaptchaException {
+        return executeStreaming(Request.newBuilder().post(url, dataToSend).headers(headers)
+                .localization(localization).build(), client);
+    }
+
+    private StreamingResponse executeStreaming(@NonNull final Request request,
+                                               @NonNull final OkHttpClient requestClient)
+            throws IOException, ReCaptchaException {
+        final String httpMethod = request.httpMethod();
+        final String url = request.url();
+        final Map<String, List<String>> headers = request.headers();
+        final byte[] dataToSend = request.dataToSend();
+
+        RequestBody requestBody = null;
+        if (dataToSend != null) {
+            requestBody = RequestBody.create(null, dataToSend);
+        }
+
+        final okhttp3.Request.Builder requestBuilder = new okhttp3.Request.Builder()
+                .method(httpMethod, requestBody)
+                .url(url)
+                .addHeader("User-Agent", USER_AGENT);
+
+        final String cookies = getCookies(url);
+        if (!cookies.isEmpty()) {
+            requestBuilder.addHeader("Cookie", cookies);
+        }
+
+        headers.forEach((headerName, headerValueList) -> {
+            requestBuilder.removeHeader(headerName);
+            headerValueList.forEach(headerValue ->
+                    requestBuilder.addHeader(headerName, headerValue));
+        });
+
+        final okhttp3.Response response = requestClient.newCall(requestBuilder.build()).execute();
+        if (response.code() == 429) {
+            response.close();
+            throw new ReCaptchaException("reCaptcha Challenge requested", url);
+        }
+        final ResponseBody body = response.body();
+        final java.io.InputStream stream = body == null
+                ? new java.io.ByteArrayInputStream(new byte[0]) : body.byteStream();
+        // Closing the stream (via StreamingResponse.close) releases body and connection.
+        return new StreamingResponse(response.code(), response.headers().toMultimap(), stream);
     }
 
     @Override
