@@ -11,7 +11,6 @@ import org.json.JSONObject
 import org.schabi.newpipe.extractor.utils.JavaScriptInterpreter
 import java.io.File
 import java.io.FileOutputStream
-import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
@@ -20,10 +19,11 @@ import java.util.concurrent.Executors
  * <p>For throttling-parameter deobfuscation it runs the yt-dlp EJS solver inside a hot
  * QuickJS instance (AST-extracting the {@code n} function from the player code, like
  * PipePipe's local decoder), because executing the whole player code fails on Android
- * runtimes (its obfuscated dispatcher misbehaves outside desktop engines). The
- * preprocessed player solver is cached on disk (LRU) so restarts skip the Meriyah parse
- * and let QuickJS's native parser compile the cached source directly. Other extractor JS
- * uses plain QuickJS evaluation.</p>
+ * runtimes (its obfuscated dispatcher misbehaves outside desktop engines). Solver
+ * scripts, player extraction and on-demand solver updates are shared with the WebView
+ * fallback interpreter via [EjsSolverSupport]; the preprocessed player solver is cached
+ * on disk (LRU) so restarts skip the Meriyah parse. Other extractor JS uses plain
+ * QuickJS evaluation.</p>
  */
 class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInterpreter {
 
@@ -36,10 +36,26 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
     private var libsReady = false
     private val hotPlayers = LinkedHashSet<String>()
     private var cacheDir: File? = null
+    private var cacheDirFingerprint: String? = null
     private var configLogged = false
+    private var activeSolverTag: String? = null
+    private var activeSolverFingerprint: String? = null
+
+    @Volatile
+    private var rejectedAgentTag: String? = null
 
     override fun run(code: String, functionName: String, vararg parameters: String): String {
         if (functionName == N_FUNCTION_NAME) {
+            EjsSolverSupport.maybeStartUpdateCheck(appContext) {
+                synchronized(stateLock) {
+                    runBlocking(qjsDispatcher) {
+                        if (quickJs != null) {
+                            resetQuickJsLocked()
+                        }
+                    }
+                }
+                Log.i(TAG, "EJS solver updated, hot instance reset")
+            }
             try {
                 return runThrottlingViaEjs(code, parameters[0])
             } catch (e: Throwable) {
@@ -74,11 +90,14 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
     }
 
     private fun runThrottlingViaEjs(helperScript: String, nValue: String): String {
-        val playerCode = extractPlayerCode(helperScript)
-        val playerKey = sha256Hex(playerCode)
+        val playerCode = EjsSolverSupport.extractPlayerCode(helperScript)
+        val playerKey = EjsSolverSupport.playerKey(playerCode)
         val keyLog = playerKey.substring(0, KEY_LOG_CHARS)
-        synchronized(stateLock) {
-            return runBlocking(qjsDispatcher) {
+        var attempt = 0
+        while (true) {
+            try {
+                synchronized(stateLock) {
+                    return runBlocking(qjsDispatcher) {
                 val totalStart = SystemClock.elapsedRealtime()
                 val inMemory = hotPlayers.contains(playerKey)
                 if (!inMemory) {
@@ -116,6 +135,14 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
                         "ms=${SystemClock.elapsedRealtime() - solveStart}"
                 )
                 result
+                    }
+                }
+            } catch (e: InterruptedException) {
+                attempt++
+                if (attempt >= MAX_SOLVE_ATTEMPTS) throw e
+                Log.w(TAG, "EJS solve interrupted (attempt $attempt), retrying")
+                Thread.interrupted()
+                resetQuickJs()
             }
         }
     }
@@ -127,20 +154,10 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
         playerCode: String,
         totalStart: Long
     ) {
-        uploadString(quickJs, PLAYER_TMP, playerCode)
+        uploadString(quickJs, EjsSolverSupport.PLAYER_TMP, playerCode)
         val preprocessStart = SystemClock.elapsedRealtime()
-        val coldScript = "(function(key){" +
-            "var r=jsc({type:'player',player:" + PLAYER_TMP + ",requests:[],output_preprocessed:true});" +
-            PLAYER_TMP + "=null;" +
-            "var pre=r.preprocessed_player;" +
-            "if(!pre){throw new Error('EJS produced no preprocessed player')}" +
-            "var s={};Function('_result',pre)(s);" +
-            "if(typeof s.n!=='function'){throw new Error('Failed to extract n function')}" +
-            "globalThis.__ejsSolvers[key]=s;" +
-            "globalThis.__ejsPre=pre;" +
-            "return String(pre.length);" +
-            "})(" + JSONObject.quote(playerKey) + ")"
-        val preLen = quickJs.evaluate<String>(coldScript).toInt()
+        val preLen = quickJs
+            .evaluate<String>(EjsSolverSupport.coldPreprocessScript(playerKey)).toInt()
         val preprocessMs = SystemClock.elapsedRealtime() - preprocessStart
         registerHot(quickJs, playerKey)
 
@@ -148,7 +165,7 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
         var entries = cacheEntries()
         if (EJS_DISK_CACHE_ENTRIES > 0) {
             try {
-                val preprocessed = downloadString(quickJs, PRE_TMP)
+                val preprocessed = downloadString(quickJs, EjsSolverSupport.PRE_TMP)
                 cacheWritten = writeCache(playerKey, preprocessed)
                 entries = cacheEntries()
             } catch (e: Throwable) {
@@ -174,15 +191,8 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
     }
 
     private suspend fun compileCached(quickJs: QuickJs, playerKey: String, preprocessed: String) {
-        uploadString(quickJs, PRE_TMP, preprocessed)
-        val script = "(function(key){" +
-            "var s={};" +
-            "try{Function('_result'," + PRE_TMP + ")(s)}finally{" + PRE_TMP + "=null}" +
-            "if(typeof s.n!=='function'){throw new Error('Failed to extract n function')}" +
-            "globalThis.__ejsSolvers[key]=s;" +
-            "return Object.keys(s).join(',');" +
-            "})(" + JSONObject.quote(playerKey) + ")"
-        quickJs.evaluate<String>(script)
+        uploadString(quickJs, EjsSolverSupport.PRE_TMP, preprocessed)
+        quickJs.evaluate<String>(EjsSolverSupport.compileCachedScript(playerKey))
     }
 
     private suspend fun solveChallenge(
@@ -191,19 +201,9 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
         type: String,
         challenge: String
     ): String {
-        val script = "(function(key,type,challenge){" +
-            "var s=globalThis.__ejsSolvers[key];" +
-            "if(!s){throw new Error('No solver for player')}" +
-            "var f=s[type];" +
-            "if(typeof f!=='function'){throw new Error('Failed to extract '+type+' function')}" +
-            "var r=f(challenge);" +
-            "if(r===null||r===undefined){throw new Error('Empty '+type+' result')}" +
-            "return String(r);" +
-            "})(" +
-            JSONObject.quote(playerKey) + "," +
-            JSONObject.quote(type) + "," +
-            JSONObject.quote(challenge) + ")"
-        val result = quickJs.evaluate<String>(script)
+        val result = quickJs.evaluate<String>(
+            EjsSolverSupport.solveScript(playerKey, type, challenge)
+        )
         check(result.isNotEmpty()) { "Empty $type result" }
         return result
     }
@@ -235,45 +235,65 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
         quickJs = null
         libsReady = false
         hotPlayers.clear()
+
+        val choice = EjsSolverSupport.pickSolver(appContext, true, rejectedAgentTag)
         val created = QuickJs.create(qjsDispatcher)
         quickJs = created
         try {
-            created.evaluate<Any>(
-                "globalThis.window = globalThis; globalThis.self = globalThis; " +
-                    loadAsset(ASSET_POLYFILLS) +
-                    loadAsset(ASSET_LIB) +
-                    ";var meriyah=lib.meriyah,astring=lib.astring;true"
-            )
-            val coreCheck = created.evaluate<Any>(
-                loadAsset(ASSET_CORE) + ";typeof jsc==='function'"
-            )
-            check(coreCheck.toString() == "true") { "EJS core check failed: $coreCheck" }
-            created.evaluate<Any>("globalThis.__ejsSolvers={};true")
+            loadSolver(created, choice)
             libsReady = true
+            onSolverLoaded(choice)
         } catch (e: Throwable) {
-            resetQuickJsLocked()
-            throw e
+            if (choice.isDownloaded) {
+                Log.w(TAG, "downloaded EJS solver tag=${choice.tag} failed to load, using bundled seed", e)
+                rejectedAgentTag = choice.tag
+                resetQuickJsLocked()
+                val bundled = EjsSolverSupport.pickSolver(appContext, false, null)
+                val fallback = QuickJs.create(qjsDispatcher)
+                quickJs = fallback
+                loadSolver(fallback, bundled)
+                libsReady = true
+                onSolverLoaded(bundled)
+            } else {
+                resetQuickJsLocked()
+                throw e
+            }
         }
+        return ensureQuickJsInstance()
+    }
+
+    private fun ensureQuickJsInstance(): QuickJs {
+        return quickJs ?: throw IllegalStateException("QuickJS instance not created")
+    }
+
+    private fun onSolverLoaded(choice: EjsSolverSupport.SolverChoice) {
+        activeSolverTag = choice.tag
+        activeSolverFingerprint = choice.fingerprint
         ensureCacheDir()
-        return created
+        Log.i(
+            TAG,
+            "loaded EJS solver tag=${choice.tag} fingerprint=${choice.fingerprint} " +
+                "source=${if (choice.isDownloaded) "downloaded" else "bundled"}"
+        )
+    }
+
+    private suspend fun loadSolver(quickJs: QuickJs, choice: EjsSolverSupport.SolverChoice) {
+        val scripts = EjsSolverSupport.solverLoadScripts(appContext, choice)
+        scripts.forEachIndexed { index, script ->
+            val result = quickJs.evaluate<Any>(script)
+            if (index == scripts.lastIndex) {
+                check(result.toString() == "true") {
+                    "EJS core check failed: $result"
+                }
+            }
+        }
     }
 
     private suspend fun uploadString(quickJs: QuickJs, target: String, value: String) {
         val script = StringBuilder()
         script.append(target).append("='';")
-        var start = 0
-        while (start < value.length) {
-            var end = minOf(start + CHUNK_CHARS, value.length)
-            if (end < value.length && end > start && Character.isHighSurrogate(value[end - 1])) {
-                end -= 1
-            }
-            if (end <= start) {
-                end = minOf(start + CHUNK_CHARS, value.length)
-            }
-            script.append(target).append("+=")
-                .append(JSONObject.quote(value.substring(start, end)))
-                .append(';')
-            start = end
+        for (chunk in EjsSolverSupport.uploadChunks(value)) {
+            script.append(target).append("+=").append(chunk).append(';')
         }
         script.append("if(").append(target).append(".length!==").append(value.length)
             .append("){throw new Error('upload failed: '+").append(target).append(".length)}")
@@ -313,31 +333,30 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
     }
 
     private fun ensureCacheDir(): File {
-        cacheDir?.let { return it }
-        val tag = sha256Hex(
-            loadAsset(ASSET_POLYFILLS) + loadAsset(ASSET_LIB) + loadAsset(ASSET_CORE)
-        ).substring(0, ASSET_TAG_CHARS)
+        val fingerprint = activeSolverFingerprint
+            ?: EjsSolverSupport.bundledFingerprint(appContext)
+        val existingDir = cacheDir
+        if (existingDir != null && cacheDirFingerprint == fingerprint) {
+            return existingDir
+        }
         val root = File(appContext.cacheDir, CACHE_ROOT_DIR)
-        val dir = File(root, "v1-$tag")
+        val dir = File(root, "v1-$fingerprint")
         try {
             if (!dir.exists()) {
                 dir.mkdirs()
-            }
-            root.listFiles()?.forEach { other ->
-                if (other.isDirectory && other != dir) {
-                    other.deleteRecursively()
-                }
             }
         } catch (e: Throwable) {
             Log.w(TAG, "could not prepare cache dir ${dir.absolutePath}", e)
         }
         cacheDir = dir
+        cacheDirFingerprint = fingerprint
         if (!configLogged) {
             configLogged = true
             Log.i(
                 TAG,
-                "EJS cache ready dir=${dir.absolutePath} tag=$tag " +
-                    "diskEntries=$EJS_DISK_CACHE_ENTRIES hotPlayers=$EJS_HOT_PLAYERS"
+                "EJS cache ready dir=${dir.absolutePath} fingerprint=$fingerprint " +
+                    "diskEntries=$EJS_DISK_CACHE_ENTRIES hotPlayers=$EJS_HOT_PLAYERS " +
+                    "updateIntervalMs=${EjsSolverSupport.EJS_UPDATE_CHECK_INTERVAL_MS}"
             )
         }
         return dir
@@ -445,22 +464,6 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
         }
     }
 
-    private fun extractPlayerCode(helperScript: String): String {
-        val shimEnd = helperScript.indexOf(SHIM_END_MARKER)
-        require(shimEnd >= 0) { "shim end not found" }
-        val shimLineEnd = helperScript.indexOf('\n', shimEnd)
-        val braceLineEnd = if (shimLineEnd < 0) -1 else helperScript.indexOf('\n', shimLineEnd + 1)
-        require(braceLineEnd >= 0) { "player start not found" }
-        val playerStart = braceLineEnd + 1
-        val wrapperStart = helperScript.indexOf(WRAPPER_START, playerStart)
-        require(wrapperStart >= 0) { "wrapper start not found" }
-        val stripped = helperScript.substring(playerStart, wrapperStart)
-        return PLAYER_PREFIX + stripped + PLAYER_SUFFIX
-    }
-
-    private fun loadAsset(path: String): String =
-        DokarQuickJsInterpreter::class.java.getResourceAsStream(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
-
     private fun resetQuickJs() {
         synchronized(stateLock) {
             try {
@@ -494,38 +497,16 @@ class DokarQuickJsInterpreter(private val appContext: Context) : JavaScriptInter
     companion object {
         private const val TAG = "DokarQuickJs"
         private const val N_FUNCTION_NAME = "deobfuscate_n_param"
-        private const val SHIM_END_MARKER = "globalThis.window = globalThis;"
-        private const val WRAPPER_START = "\nfunction deobfuscate_n_param(n){"
-        private const val PLAYER_PREFIX = "var _yt_player={};(function(g){var window=this;"
-        private const val PLAYER_SUFFIX = "})(_yt_player);"
 
         // Tunables (constants only, no UI):
         private const val EJS_DISK_CACHE_ENTRIES = 3
         private const val EJS_HOT_PLAYERS = 1
 
         private const val CACHE_ROOT_DIR = "ejs-solvers"
-        private const val ASSET_POLYFILLS = "/org/schabi/newpipe/brave/feature/sabr/javascript/seed/yt.solver.polyfills.es5.js"
-        private const val ASSET_LIB = "/org/schabi/newpipe/brave/feature/sabr/javascript/seed/yt.solver.lib.es5.min.js"
-        private const val ASSET_CORE = "/org/schabi/newpipe/brave/feature/sabr/javascript/seed/yt.solver.core.es5.min.js"
-        private const val ASSET_TAG_CHARS = 12
         private const val KEY_LOG_CHARS = 8
         private const val CHUNK_CHARS = 128 * 1024
         private const val MAX_CACHE_CHARS = 32 * 1024 * 1024
-        private const val PLAYER_TMP = "globalThis.__ejsPlayer"
-        private const val PRE_TMP = "globalThis.__ejsPre"
-        private const val HEX_DIGITS = "0123456789abcdef"
-
-        private fun sha256Hex(text: String): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-                .digest(text.toByteArray(Charsets.UTF_8))
-            val builder = StringBuilder(digest.size * 2)
-            for (byte in digest) {
-                val value = byte.toInt() and 0xFF
-                builder.append(HEX_DIGITS[value ushr 4])
-                builder.append(HEX_DIGITS[value and 0x0F])
-            }
-            return builder.toString()
-        }
+        private const val MAX_SOLVE_ATTEMPTS = 3
     }
 
     /** Delegation target kept separate so this class stays free of WebView types in its
