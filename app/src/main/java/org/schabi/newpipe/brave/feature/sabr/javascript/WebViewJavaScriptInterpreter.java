@@ -9,13 +9,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.schabi.newpipe.extractor.utils.JavaScriptInterpreter;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -26,23 +22,18 @@ import java.util.concurrent.atomic.AtomicReference;
  * PipePipe's local decoder): the raw player code is uploaded to the page and the EJS
  * solver extracts and runs only the needed {@code n} function, instead of executing the
  * whole player (whose obfuscated dispatcher misbehaves under Rhino and the QuickJS
- * Android binding). Other extractor JS (signatures) delegates to Rhino.
+ * Android binding). Solver scripts and updates are shared with the QuickJS interpreter
+ * via {@link EjsSolverSupport}. Other extractor JS (signatures) delegates to Rhino.
  */
 public final class WebViewJavaScriptInterpreter implements JavaScriptInterpreter {
     private static final String TAG = "WebViewJsInterpreter";
     private static final long EVAL_TIMEOUT_MS = 60_000L;
-    private static final int UPLOAD_CHUNK_CHARS = 128 * 1024;
     private static final String N_FUNCTION_NAME = "deobfuscate_n_param";
-    private static final String SHIM_END_MARKER = "globalThis.window = globalThis;";
-    private static final String WRAPPER_START = "\nfunction deobfuscate_n_param(n){";
-    private static final String PLAYER_PREFIX = "var _yt_player={};(function(g){var window=this;";
-    private static final String PLAYER_SUFFIX = "})(_yt_player);";
-
 
     private final Context appContext;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile WebView webView;
-    private volatile boolean solverReady;
+    private volatile String loadedSolverFingerprint;
     private volatile String loadedPlayerKey;
 
     public WebViewJavaScriptInterpreter(final Context context) {
@@ -55,6 +46,12 @@ public final class WebViewJavaScriptInterpreter implements JavaScriptInterpreter
         if (!N_FUNCTION_NAME.equals(functionName)) {
             return runInRhino(code, functionName, parameters);
         }
+        EjsSolverSupport.maybeStartUpdateCheck(appContext, () -> {
+            synchronized (WebViewJavaScriptInterpreter.this) {
+                loadedSolverFingerprint = null;
+                loadedPlayerKey = null;
+            }
+        });
         // Throttling deobfuscation does not fall back to Rhino: it returns wrong
         // results for the current player on Android runtimes.
         try {
@@ -71,117 +68,71 @@ public final class WebViewJavaScriptInterpreter implements JavaScriptInterpreter
 
     private String runThrottlingInWebView(final String helperScript,
                                           final String nValue) throws Exception {
-        final String playerCode = extractPlayerCode(helperScript);
-        final String playerKey = playerCode.length() + ":" + playerCode.hashCode();
+        final String playerCode = EjsSolverSupport.extractPlayerCode(helperScript);
+        final String playerKey = EjsSolverSupport.playerKey(playerCode);
         final WebView view = ensureWebView();
         ensureSolverReady(view);
         if (!playerKey.equals(loadedPlayerKey)) {
             uploadPlayer(view, playerCode);
+            evaluateRaw(view, EjsSolverSupport.coldPreprocessScript(playerKey));
+            evaluateRaw(view, "globalThis.__ejsPre=null;true");
             loadedPlayerKey = playerKey;
         }
-        final JSONObject request = new JSONObject();
-        request.put("playerId", playerKey);
-        final JSONArray requests = new JSONArray();
-        final JSONObject challenge = new JSONObject();
-        challenge.put("type", "n");
-        challenge.put("challenges", new JSONArray().put(nValue));
-        requests.put(challenge);
-        request.put("requests", requests);
-        final String script = "(function(i){try{var cold=window.__ejsPlayerId!==i.playerId;"
-                + "if(cold){var r=jsc({type:'player',player:window.__ejsPlayer,"
-                + "requests:i.requests,output_preprocessed:true});"
-                + "window.__ejsSolvers={};Function('_result',r.preprocessed_player)"
-                + "(window.__ejsSolvers);window.__ejsPlayerId=i.playerId;"
-                + "window.__ejsPlayer=null;delete r.preprocessed_player}"
-                + "else{r={type:'result',responses:i.requests.map(function(q){"
-                + "var f=window.__ejsSolvers[q.type];"
-                + "if(!f)return{type:'error',error:'Failed to extract '+q.type+' function'};"
-                + "try{var d={};q.challenges.forEach(function(v){d[v]=f(v)});"
-                + "return{type:'result',data:d}}"
-                + "catch(e){return{type:'error',error:e instanceof Error?"
-                + "e.message+'\\n'+e.stack:String(e)}}})}}"
-                + "return JSON.stringify({ok:true,cold:cold,result:r})}"
-                + "catch(e){return JSON.stringify({ok:false,error:String(e),"
-                + "stack:e&&e.stack})}})(" + request + ")";
-        final String value = evaluateRaw(view, script);
-        if (value == null || value.isEmpty()) {
-            throw new IllegalStateException("EJS returned null");
+        final String result = evaluateRaw(view,
+                EjsSolverSupport.solveScript(playerKey, "n", nValue));
+        if (result == null || result.isEmpty()) {
+            throw new IllegalStateException("EJS throttling returned empty");
         }
-        final JSONObject wrapper = new JSONObject(value);
-        if (!wrapper.optBoolean("ok")) {
-            throw new IllegalStateException("EJS error: " + wrapper.optString("error"));
-        }
-        final JSONObject result = wrapper.getJSONObject("result");
-        final JSONObject data = result.getJSONArray("responses")
-                .getJSONObject(0).getJSONObject("data");
-        return data.getString(nValue);
-    }
-
-    private static String extractPlayerCode(final String helperScript) {
-        final int shimEnd = helperScript.indexOf(SHIM_END_MARKER);
-        if (shimEnd < 0) {
-            throw new IllegalArgumentException("shim end not found");
-        }
-        int shimLineEnd = helperScript.indexOf(10, shimEnd);
-        int braceLineEnd = shimLineEnd < 0 ? -1 : helperScript.indexOf(10, shimLineEnd + 1);
-        if (braceLineEnd < 0) {
-            throw new IllegalArgumentException("player start not found");
-        }
-        int playerStart = braceLineEnd + 1;
-        final int wrapperStart = helperScript.indexOf(WRAPPER_START, playerStart);
-        if (wrapperStart < 0) {
-            throw new IllegalArgumentException("wrapper start not found");
-        }
-        final String stripped = helperScript.substring(playerStart, wrapperStart);
-        return PLAYER_PREFIX + stripped + PLAYER_SUFFIX;
+        return result;
     }
 
     private void uploadPlayer(final WebView view, final String playerCode) throws Exception {
-        evaluateRaw(view, "window.__ejsPlayer=''");
-        for (int start = 0; start < playerCode.length(); start += UPLOAD_CHUNK_CHARS) {
-            final int end = Math.min(start + UPLOAD_CHUNK_CHARS, playerCode.length());
-            evaluateRaw(view, "window.__ejsPlayer+="
-                    + JSONObject.quote(playerCode.substring(start, end)));
+        evaluateRaw(view, EjsSolverSupport.PLAYER_TMP + "=''");
+        for (final String chunk : EjsSolverSupport.uploadChunks(playerCode)) {
+            evaluateRaw(view, EjsSolverSupport.PLAYER_TMP + "+=" + chunk);
         }
-        evaluateRaw(view, "if(window.__ejsPlayer.length!==" + playerCode.length()
-                + "){throw new Error(window.__ejsPlayer.length)}");
+        evaluateRaw(view, "if(" + EjsSolverSupport.PLAYER_TMP + ".length!=="
+                + playerCode.length() + "){throw new Error("
+                + EjsSolverSupport.PLAYER_TMP + ".length)}");
     }
 
     private void ensureSolverReady(final WebView view) throws Exception {
-        if (solverReady) {
-            return;
-        }
+        EjsSolverSupport.SolverChoice choice =
+                EjsSolverSupport.pickSolver(appContext, true, null);
         synchronized (this) {
-            if (solverReady) {
+            if (choice.fingerprint.equals(loadedSolverFingerprint)) {
                 return;
             }
-            evaluateRaw(view, "window.globalThis=window;"
-                    + "if(!Object.hasOwn){Object.hasOwn=function(o,p){"
-                    + "return Object.prototype.hasOwnProperty.call(o,p)}};"
-                    + "if(!Array.prototype.at){Array.prototype.at=function(i){"
-                    + "i=Math.trunc(i)||0;if(i<0)i+=this.length;return this[i]}};");
-            evaluateRaw(view, loadAsset("/org/schabi/newpipe/brave/feature/sabr/javascript/seed/yt.solver.polyfills.es5.js")
-                    + loadAsset("/org/schabi/newpipe/brave/feature/sabr/javascript/seed/yt.solver.lib.es5.min.js")
-                    + ";var meriyah=lib.meriyah,astring=lib.astring;true");
-            final String value = evaluateRaw(view,
-                    loadAsset("/org/schabi/newpipe/brave/feature/sabr/javascript/seed/yt.solver.core.es5.min.js")
-                            + ";typeof jsc==='function'");
-            if (!"true".equals(value)) {
-                throw new IllegalStateException("EJS core check failed: " + value);
+            try {
+                loadSolverScripts(view, choice);
+            } catch (final Exception e) {
+                if (!choice.isDownloaded) {
+                    throw e;
+                }
+                Log.w(TAG, "downloaded EJS solver tag=" + choice.tag
+                        + " failed to load in WebView, using bundled seed", e);
+                choice = EjsSolverSupport.pickSolver(appContext, false, null);
+                loadSolverScripts(view, choice);
             }
-            solverReady = true;
+            loadedSolverFingerprint = choice.fingerprint;
+            loadedPlayerKey = null;
+            Log.i(TAG, "loaded EJS solver tag=" + choice.tag
+                    + " fingerprint=" + choice.fingerprint);
         }
     }
 
-    private String loadAsset(final String path) throws Exception {
-        try (InputStream in = WebViewJavaScriptInterpreter.class.getResourceAsStream(path);
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            final byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                out.write(buffer, 0, read);
+    private void loadSolverScripts(final WebView view,
+                                   final EjsSolverSupport.SolverChoice choice)
+            throws Exception {
+        // Ancient WebViews have no globalThis binding; define it before any shared
+        // solver script references it.
+        evaluateRaw(view, "window.globalThis=window;window.self=window;true");
+        final List<String> scripts = EjsSolverSupport.solverLoadScripts(appContext, choice);
+        for (int i = 0; i < scripts.size(); i++) {
+            final String value = evaluateRaw(view, scripts.get(i));
+            if (i == scripts.size() - 1 && !"true".equals(value)) {
+                throw new IllegalStateException("EJS core check failed: " + value);
             }
-            return out.toString(StandardCharsets.UTF_8.name());
         }
     }
 
