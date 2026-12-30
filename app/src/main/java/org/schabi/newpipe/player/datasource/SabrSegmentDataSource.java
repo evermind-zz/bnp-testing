@@ -9,9 +9,9 @@ import com.google.android.exoplayer2.upstream.DataSource;
 import com.google.android.exoplayer2.upstream.DataSpec;
 import com.google.android.exoplayer2.upstream.TransferListener;
 
-import org.bravepipe.sabr.SabrFormat;
-import org.bravepipe.sabr.SabrStreamInfo;
-import org.bravepipe.sabr.media.SabrMediaSegment;
+import com.github.bravepipeproject.sabr.SabrFormat;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.media.SabrMediaSegment;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -137,7 +137,7 @@ public final class SabrSegmentDataSource implements DataSource {
         }
         try {
             return bridge.awaitSegment(request);
-        } catch (final org.bravepipe.sabr.exception.SabrException error) {
+        } catch (final com.github.bravepipeproject.sabr.exception.SabrException error) {
             throw new IOException("SABR segment extraction failed: " + error.getMessage(), error);
         }
     }

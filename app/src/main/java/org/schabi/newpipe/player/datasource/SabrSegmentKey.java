@@ -2,8 +2,8 @@ package org.schabi.newpipe.player.datasource;
 
 import androidx.annotation.NonNull;
 
-import org.bravepipe.sabr.SabrFormat;
-import org.bravepipe.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.SabrFormat;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
 
 import java.util.Objects;
 

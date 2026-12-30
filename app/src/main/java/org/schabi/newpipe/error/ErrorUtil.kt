@@ -16,7 +16,7 @@ import androidx.fragment.app.Fragment
 import androidx.preference.PreferenceManager
 import com.google.android.material.snackbar.Snackbar
 import org.schabi.newpipe.MainActivity
-import org.schabi.newpipe.brave.feature.sabr.SabrUi
+import org.schabi.newpipe.brave.SabrUi
 import org.schabi.newpipe.R
 
 /**

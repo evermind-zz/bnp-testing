@@ -1,9 +1,9 @@
 package org.schabi.newpipe.player.datasource;
 
-import org.bravepipe.sabr.SabrFormat;
-import org.bravepipe.sabr.SabrStreamInfo;
-import org.bravepipe.sabr.exception.SabrException;
-import org.bravepipe.sabr.SabrSession;
+import com.github.bravepipeproject.sabr.SabrFormat;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.exception.SabrException;
+import com.github.bravepipeproject.sabr.SabrSession;
 import android.content.Context;
 import android.net.Uri;
 import android.util.Log;
@@ -32,7 +32,7 @@ import com.google.android.exoplayer2.source.TrackGroupArray;
 import com.google.android.exoplayer2.trackselection.ExoTrackSelection;
 import com.google.android.exoplayer2.upstream.Allocator;
 
-import org.bravepipe.sabr.SabrFormatTimeline;
+import com.github.bravepipeproject.sabr.SabrFormatTimeline;
 import org.schabi.newpipe.player.helper.PlayerDataSource;
 
 import java.io.ByteArrayInputStream;
