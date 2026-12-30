@@ -329,7 +329,7 @@ dependencies {
     implementation(libs.newpipe.nanojson)
     implementation(libs.newpipe.extractor)
     implementation(libs.mozilla.rhino.core)
-    implementation("io.github.dokar3:quickjs-kt-android:1.1.4")
+    implementation("io.github.dokar3:quickjs-kt-android:1.1.5")
     implementation(libs.newpipe.filepicker)
 
     // Checkstyle
