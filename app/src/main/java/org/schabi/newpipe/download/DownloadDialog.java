@@ -154,7 +154,13 @@ public class DownloadDialog extends BraveDownloadDialog
         // TODO: Maybe use a custom FragmentFactory instead?
     }
 
-    /** Streams the giga downloader can fetch: progressive HTTP and SABR. */
+    /**
+     * Streams the giga downloader can fetch: progressive HTTP and SABR.
+     *
+     * @param <T>       stream type
+     * @param streams   streams to filter
+     * @return the subset of {@code streams} the downloader can fetch
+     */
     private static <T extends org.schabi.newpipe.extractor.stream.Stream> java.util.List<T>
             getDownloadableStreams(final java.util.List<T> streams) {
         final java.util.List<T> result = new java.util.ArrayList<>();
