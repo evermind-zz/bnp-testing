@@ -4,7 +4,7 @@ import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.upstream.DefaultLoadErrorHandlingPolicy;
 import com.google.android.exoplayer2.upstream.LoadErrorHandlingPolicy;
 
-import org.bravepipe.sabr.exception.SabrAttestationException;
+import com.github.bravepipeproject.sabr.exception.SabrAttestationException;
 
 import java.io.IOException;
 

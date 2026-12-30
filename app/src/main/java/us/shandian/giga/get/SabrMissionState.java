@@ -1,6 +1,6 @@
 package us.shandian.giga.get;
 
-import org.bravepipe.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
 
 import javax.annotation.Nullable;
 import java.io.Serializable;

@@ -6,15 +6,15 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.bravepipe.sabr.SabrFormat;
-import org.bravepipe.sabr.exception.SabrException;
-import org.bravepipe.sabr.SabrFormatTimeline;
-import org.bravepipe.sabr.SabrStreamInfo;
-import org.bravepipe.sabr.SabrRequest;
-import org.bravepipe.sabr.SabrSession;
-import org.bravepipe.sabr.media.SabrMediaSegment;
-import org.bravepipe.sabr.media.SabrSelfInitializingSegment;
-import org.bravepipe.sabr.SabrRequestCoordinator;
+import com.github.bravepipeproject.sabr.SabrFormat;
+import com.github.bravepipeproject.sabr.exception.SabrException;
+import com.github.bravepipeproject.sabr.SabrFormatTimeline;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.SabrRequest;
+import com.github.bravepipeproject.sabr.SabrSession;
+import com.github.bravepipeproject.sabr.media.SabrMediaSegment;
+import com.github.bravepipeproject.sabr.media.SabrSelfInitializingSegment;
+import com.github.bravepipeproject.sabr.SabrRequestCoordinator;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -59,7 +59,7 @@ final class SabrMediaBridge {
         postLive = spec.isPostLive();
         requestCoordinator = new SabrRequestCoordinator(
                 session,
-                new BraveSabrAttestationHandler(spec.getVideoId()),
+                new SabrAttestationHandler(spec.getVideoId()),
                 this::publishBackoff);
         selection = new Selection(spec.getBootstrapAudioFormat(),
                 spec.getBootstrapVideoFormat(), true, true);

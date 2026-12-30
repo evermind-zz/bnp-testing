@@ -1,8 +1,8 @@
 package org.schabi.newpipe.player.datasource;
 
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor;
-import org.bravepipe.sabr.SabrInfoReloader;
-import org.bravepipe.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.SabrInfoReloader;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
