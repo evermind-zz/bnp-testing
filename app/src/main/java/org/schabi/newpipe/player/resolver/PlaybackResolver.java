@@ -38,7 +38,7 @@ import org.schabi.newpipe.player.datasource.NonUriHlsDataSourceFactory;
 import org.schabi.newpipe.player.datasource.SabrDashMediaSource;
 import org.schabi.newpipe.player.datasource.SabrSessionHelper;
 import org.schabi.newpipe.player.helper.PlayerDataSource;
-import org.bravepipe.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.mediaitem.StreamInfoTag;
 import org.schabi.newpipe.util.StreamTypeUtil;

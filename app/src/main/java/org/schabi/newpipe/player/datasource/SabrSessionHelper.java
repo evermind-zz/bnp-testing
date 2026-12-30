@@ -11,11 +11,11 @@ import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.services.youtube.sabr.DownloaderSabrTransport;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.util.potoken.PoTokenProviderImpl;
-import org.bravepipe.sabr.Base64Url;
-import org.bravepipe.sabr.exception.SabrException;
-import org.bravepipe.sabr.SabrFormat;
-import org.bravepipe.sabr.SabrSession;
-import org.bravepipe.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.Base64Url;
+import com.github.bravepipeproject.sabr.exception.SabrException;
+import com.github.bravepipeproject.sabr.SabrFormat;
+import com.github.bravepipeproject.sabr.SabrSession;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
 
 import java.io.File;
 import java.io.IOException;
@@ -74,7 +74,7 @@ public final class SabrSessionHelper {
         }
         return new SabrSourceSpec(videoId, info,
                 bootstrapAudio, audioFormats, Collections.singletonList(preferredVideo),
-                preferredVideo, null, null, null, null, Collections.<org.bravepipe.sabr.media.SabrMediaSegment>emptyList());
+                preferredVideo, null, null, null, null, Collections.<com.github.bravepipeproject.sabr.media.SabrMediaSegment>emptyList());
     }
 
     @NonNull

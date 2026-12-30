@@ -3,10 +3,10 @@ package org.schabi.newpipe.player.datasource;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.bravepipe.sabr.SabrFormat;
-import org.bravepipe.sabr.SabrFormatTimeline;
-import org.bravepipe.sabr.SabrStreamInfo;
-import org.bravepipe.sabr.media.SabrMediaSegment;
+import com.github.bravepipeproject.sabr.SabrFormat;
+import com.github.bravepipeproject.sabr.SabrFormatTimeline;
+import com.github.bravepipeproject.sabr.SabrStreamInfo;
+import com.github.bravepipeproject.sabr.media.SabrMediaSegment;
 
 import java.util.ArrayList;
 import java.util.Collections;

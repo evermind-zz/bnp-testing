@@ -4,9 +4,9 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import org.bravepipe.sabr.SabrAttestationRetryHandler;
-import org.bravepipe.sabr.SabrSession;
-import org.bravepipe.sabr.exception.SabrAttestationException;
+import com.github.bravepipeproject.sabr.SabrAttestationRetryHandler;
+import com.github.bravepipeproject.sabr.SabrSession;
+import com.github.bravepipeproject.sabr.exception.SabrAttestationException;
 
 import java.io.IOException;
 
@@ -14,15 +14,15 @@ import java.io.IOException;
  * Maintains the PO-token recovery budget for one SABR media acquisition, minting fresh
  * tokens through BravePipe's existing WebView PO-token provider.
  */
-final class BraveSabrAttestationHandler implements SabrAttestationRetryHandler {
-    private static final String TAG = "BraveSabrAttestation";
+final class SabrAttestationHandler implements SabrAttestationRetryHandler {
+    private static final String TAG = "SabrAttestation";
     private static final int MAX_RETRIES = 3;
 
     @NonNull
     private final String videoId;
     private int retriesRemaining = MAX_RETRIES;
 
-    BraveSabrAttestationHandler(@NonNull final String videoId) {
+    SabrAttestationHandler(@NonNull final String videoId) {
         this.videoId = videoId;
     }
 
