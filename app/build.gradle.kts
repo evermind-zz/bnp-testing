@@ -469,7 +469,8 @@ project.dependencies.implementation("com.github.bravepipeproject:extractor:v0.27
 // the LogcatToolkit
 project.dependencies.implementation("com.github.evermind-zz:logcat-toolkit:1.0.1")
 // cf challenge helper
-project.dependencies.implementation("com.github.evermind-zz:challengeFloatsAway:1.1.1")
+project.dependencies.implementation("com.github.evermind-zz:challengeFloatsAway:1.2.0")
+project.dependencies.implementation("com.github.evermind-zz.challengeFloatsAway:challengefloatsaway-okhttp:1.2.0")
 
 configurations.all {
     exclude(group = "com.github.TeamNewPipe", module = "NewPipeExtractor")

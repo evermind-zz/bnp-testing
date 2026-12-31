@@ -3,10 +3,10 @@ package org.schabi.newpipe;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import org.schabi.newpipe.brave.feature.challenge.BraveCfChallenge403Interceptor;
 
 import com.github.evermindzz.challengefloatsaway.manager.ChallengeManagerInterface;
 import com.github.evermindzz.challengefloatsaway.manager.ChallengeServiceManager;
+import com.github.evermindzz.challengefloatsaway.okhttp.Challenge403Interceptor;
 
 import org.schabi.newpipe.extractor.downloader.BraveCookieManager;
 
@@ -64,25 +64,22 @@ public final class BraveDownloaderImplUtils {
             final Context context,
             final SharedPreferences settings) {
 
-        final Optional<Interceptor> rumbleInterceptor =
-                BraveCfChallenge403Interceptor.getInterceptor(builder);
+        final Challenge403Interceptor existingInterceptor =
+                Challenge403Interceptor.find(builder);
         final boolean isHandleCloudflareChallengeEnabled = settings.getBoolean(context.getString(
                 R.string.brave_settings_handle_cloudflare_challenge_enable_key), false);
 
         if (isHandleCloudflareChallengeEnabled) {
-            if (rumbleInterceptor.isEmpty()) {
+            if (existingInterceptor == null) {
                 final ChallengeManagerInterface manager = new ChallengeServiceManager(
                         App.getInstance().getApplicationContext());
-                builder.addInterceptor(new BraveCfChallenge403Interceptor(manager));
+                builder.addInterceptor(new Challenge403Interceptor.Builder(manager)
+                        .hostSuffixes("rumble.com")
+                        .build());
             }
-        } else {
-            rumbleInterceptor.ifPresent(interceptor -> {
-                if (interceptor instanceof BraveCfChallenge403Interceptor) {
-                    ((BraveCfChallenge403Interceptor) interceptor).cleanupBeforeDestroy();
-                }
-                builder.interceptors().remove(interceptor);
-
-            });
+        } else if (existingInterceptor != null) {
+            existingInterceptor.close();
+            builder.interceptors().remove(existingInterceptor);
         }
     }
 
@@ -183,7 +180,7 @@ public final class BraveDownloaderImplUtils {
 
         public void unRegisterOnChanged(@NonNull final Context context) {
             PreferenceManager.getDefaultSharedPreferences(context)
-                    .registerOnSharedPreferenceChangeListener(this);
+                    .unregisterOnSharedPreferenceChangeListener(this);
         }
     }
 }
