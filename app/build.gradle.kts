@@ -450,7 +450,7 @@ project.dependencies.implementation("org.greenrobot:eventbus:3.3.1")
 // the BravePipeExtractor
 project.dependencies.implementation("com.github.bravepipeproject:extractor:v0.27.2-2.3.8")
 // the LogcatToolkit
-project.dependencies.implementation("com.github.evermind-zz:logcat-toolkit:1.0.0")
+project.dependencies.implementation("com.github.evermind-zz:logcat-toolkit:1.0.1")
 // cf challenge helper
 project.dependencies.implementation("com.github.evermind-zz:challengeFloatsAway:1.1.1")
 
