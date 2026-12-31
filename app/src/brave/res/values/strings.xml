@@ -156,11 +156,11 @@
     <string name="brave_rumble_cf_exception_info">Rumble cloudflare error. Activate this setting if not already enabled: settings → brave settings → Handle Rumble cloudflare challenge</string>
 
     <string name="brave_settings_handle_cf_challenge_category_title">Cloudflare challenge</string>
-    <string name="brave_settings_handle_cf_challenge_description">Sometimes Rumble needs cloudflare handling via WebView. Cookies are being used.</string>
+    <string name="brave_settings_handle_cf_challenge_description">Sometimes Rumble needs a Cloudflare browser check. Enable this to let a hidden WebView solve it.</string>
     <string name="brave_settings_handle_cf_challenge_title">Handle Rumble cloudflare challenge</string>
 
-    <string name="brave_settings_handle_cf_challenge_interactive_description">The window will disappear once a network call was successful.</string>
-    <string name="brave_settings_handle_cf_challenge_interactive_title">Show interactive WebView Floating Window.</string>
+    <string name="brave_settings_handle_cf_challenge_interactive_description">If Cloudflare needs a click, a floating window may open so you can complete it. It minimizes automatically when the request finishes.</string>
+    <string name="brave_settings_handle_cf_challenge_interactive_title">Show floating verification window when needed</string>
     <!-- end - settings/info for rumble cloudflare challenge handling -->
 
     <!-- begin settings debugging -->
