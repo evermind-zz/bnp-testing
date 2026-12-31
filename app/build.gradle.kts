@@ -459,7 +459,7 @@ project.dependencies.implementation("com.squareup.okhttp3:okhttp-urlconnection:$
 // for hls support on rumble
 project.dependencies.implementation("com.github.evermind-zz:hlsdownloader:2.0.0")
 project.dependencies.implementation("com.github.bravepipeproject.skip-providers:segments:0.0.1")
-project.dependencies.implementation("com.github.evermind-zz:slimhls-converter:1.1.0")
+project.dependencies.implementation("com.github.evermind-zz:slimhls-converter:1.1.1")
 // apk upgrade dialog/downloader
 project.dependencies.implementation("com.github.evermind-zz.AppUpdater:app-dialog:1.2.0-1.2.0")
 project.dependencies.implementation("com.github.evermind-zz.AppUpdater:app-updater:1.2.0-1.2.0")
