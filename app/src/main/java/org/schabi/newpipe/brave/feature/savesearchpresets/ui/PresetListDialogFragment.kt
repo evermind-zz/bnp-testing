@@ -23,6 +23,7 @@ import org.schabi.newpipe.brave.feature.savesearchpresets.ui.PresetListDialogFra
 import org.schabi.newpipe.brave.feature.savesearchpresets.ui.PresetListDialogFragment.Companion.MENU_GROUP_SORT_PRESETS
 import org.schabi.newpipe.brave.feature.savesearchpresets.ui.PresetListDialogFragment.Companion.MENU_ID_SORT_DIRECTION
 import org.schabi.newpipe.databinding.DialogPresetListBinding
+import org.schabi.newpipe.fragments.list.search.SearchFragment
 import org.schabi.newpipe.fragments.list.search.SearchViewModel
 
 /**
@@ -46,8 +47,14 @@ class PresetListDialogFragment : DialogFragment() {
         PresetListViewModel.getFactory(searchViewModel)
     }
 
+    // The parent's factory must be supplied: on state restoration this dialog
+    // may be recreated before the parent SearchFragment created its
+    // SearchViewModel, and SearchViewModel has no default constructor.
     private val searchViewModel by viewModels<SearchViewModel>(
-        ownerProducer = { requireParentFragment() }
+        ownerProducer = { requireParentFragment() },
+        factoryProducer = {
+            (requireParentFragment() as SearchFragment).createSearchViewModelFactory()
+        }
     )
 
     private val sortItems = listOf(
