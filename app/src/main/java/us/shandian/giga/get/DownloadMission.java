@@ -67,6 +67,7 @@ public class DownloadMission extends Mission {
     // invalid H.264 NAL units or an unplayable tail.
     static final int ERROR_HTTP_AUTH = 401;
     static final int ERROR_HTTP_METHOD_NOT_ALLOWED = 405;
+    public static final int ERROR_SABR_DOWNLOAD = 1014;
 
     /**
      * The urls of the file to download
@@ -333,6 +334,8 @@ public class DownloadMission extends Mission {
             notifyError(ERROR_CONNECT_HOST, null);
         } else if (err instanceof UnknownHostException) {
             notifyError(ERROR_UNKNOWN_HOST, null);
+        } else if (err instanceof SabrDownloadException) {
+            notifyError(ERROR_SABR_DOWNLOAD, err);
         } else if (err instanceof SocketTimeoutException) {
             notifyError(ERROR_TIMEOUT, null);
         } else {
@@ -416,6 +419,10 @@ public class DownloadMission extends Mission {
 
         // this mission is fully finished
 
+        if (braveArbitraryData instanceof SabrMissionState) {
+            SabrDownloader.cleanupWorkDir(
+                    ((SabrMissionState) braveArbitraryData).workDirPath);
+        }
         unknownLength = false;
         enqueued = false;
         running = false;
@@ -481,6 +488,11 @@ public class DownloadMission extends Mission {
             return;
         }
 
+        if (SabrDownloadStreamHelper.containsSabrResource(recoveryInfo)) {
+            init = runAsync(DownloadInitializer.mId, new SabrDownloader(this));
+            return;
+        }
+
         if (blocks == null) {
             initializer();
             return;
@@ -528,6 +540,11 @@ public class DownloadMission extends Mission {
         if (init != null && init.isAlive()) {
             // NOTE: if start() method is running ¡will no have effect!
             init.interrupt();
+            try {
+                init.join(10000);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             synchronized (LOCK) {
                 resetState(false, true, ERROR_NOTHING);
             }
@@ -554,6 +571,9 @@ public class DownloadMission extends Mission {
     @Override
     public boolean delete() {
         if (psAlgorithm != null) psAlgorithm.cleanupTemporalDir();
+        if (braveArbitraryData instanceof SabrMissionState) {
+            SabrDownloader.cleanupWorkDir(((SabrMissionState) braveArbitraryData).workDirPath);
+        }
 
         notify(DownloadManagerService.MESSAGE_DELETED);
 
@@ -580,6 +600,13 @@ public class DownloadMission extends Mission {
         fallbackResumeOffset = 0;
         blocks = null;
         blockAcquired = null;
+
+        if (rollback && braveArbitraryData instanceof SabrMissionState) {
+            final SabrMissionState sabrState = (SabrMissionState) braveArbitraryData;
+            sabrState.started = false;
+            sabrState.resources.clear();
+            SabrDownloader.cleanupWorkDir(sabrState.workDirPath);
+        }
 
         if (rollback) current = 0;
         if (persistChanges) writeThisToFile();
@@ -644,7 +671,9 @@ public class DownloadMission extends Mission {
      * @return true, otherwise, false
      */
     public boolean isInitialized() {
-        return blocks != null; // DownloadMissionInitializer was executed
+        return blocks != null // DownloadMissionInitializer was executed
+                || (braveArbitraryData instanceof SabrMissionState
+                && ((SabrMissionState) braveArbitraryData).started);
     }
 
     /**

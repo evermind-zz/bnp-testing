@@ -6,6 +6,7 @@ import kotlinx.parcelize.Parcelize
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.Stream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.SubtitlesStream
 import org.schabi.newpipe.extractor.stream.VideoStream
 
@@ -16,12 +17,22 @@ class MissionRecoveryInfo(
     var isDesired2: Boolean = false,
     var desiredBitrate: Int = 0,
     var kind: Char = Char.MIN_VALUE,
-    var validateCondition: String? = null
+    var validateCondition: String? = null,
+    var isSabr: Boolean = false,
+    var itag: Int = -1,
+    var audioTrackId: String? = null,
+    var isDrc: Boolean = false,
+    var deliveryMethodInfo: Serializable? = null
 ) : Serializable, Parcelable {
     constructor(stream: Stream) : this(format = stream.format) {
+        isSabr = stream.deliveryMethod == DeliveryMethod.SABR
+        deliveryMethodInfo = stream.deliveryMethodInfo
+        itag = stream.itagItem?.id ?: -1
         when (stream) {
             is AudioStream -> {
                 desired = stream.audioTrackId
+                audioTrackId = stream.audioTrackId
+                isDrc = stream.itagItem?.isDrc() ?: false
                 desiredBitrate = stream.getAverageBitrate()
                 isDesired2 = false
                 kind = 'a'

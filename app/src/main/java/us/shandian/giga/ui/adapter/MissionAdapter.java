@@ -550,6 +550,9 @@ public class MissionAdapter extends BraveMissionAdapter implements Handler.Callb
             case ERROR_TIMEOUT:
                 msg = R.string.error_timeout;
                 break;
+            case DownloadMission.ERROR_SABR_DOWNLOAD:
+                msg = sabrDownloadErrorMessage(mission.errObject);
+                break;
             case ERROR_RESOURCE_GONE:
                 msg = R.string.error_download_resource_gone;
                 break;
@@ -583,6 +586,31 @@ public class MissionAdapter extends BraveMissionAdapter implements Handler.Callb
         builder.setNegativeButton(R.string.ok, (dialog, which) -> dialog.cancel())
                 .setTitle(mission.storage.getName())
                 .show();
+    }
+
+
+    private static int sabrDownloadErrorMessage(final Exception error) {
+        if (error instanceof us.shandian.giga.get.SabrDownloadException) {
+            switch (((us.shandian.giga.get.SabrDownloadException) error).reason) {
+                case FORMAT:
+                    return org.schabi.newpipe.R.string.error_sabr_download_format;
+                case INITIALIZATION:
+                    return org.schabi.newpipe.R.string.error_sabr_download_initialization;
+                case PROTECTED:
+                    return org.schabi.newpipe.R.string.error_sabr_download_protected;
+                case STALLED:
+                    return org.schabi.newpipe.R.string.error_sabr_download_stalled;
+                case NETWORK:
+                    return org.schabi.newpipe.R.string.error_sabr_download_network;
+                case MUXING:
+                    return org.schabi.newpipe.R.string.error_sabr_download_muxing;
+                case STORAGE:
+                    return org.schabi.newpipe.R.string.error_sabr_download_storage;
+                default:
+                    return org.schabi.newpipe.R.string.error_sabr_download_protocol;
+            }
+        }
+        return org.schabi.newpipe.R.string.error_sabr_download_failed;
     }
 
     private void showError(DownloadMission mission, UserAction action, @StringRes int reason) {
