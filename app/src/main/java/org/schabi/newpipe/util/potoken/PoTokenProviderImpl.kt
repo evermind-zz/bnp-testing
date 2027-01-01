@@ -22,6 +22,19 @@ object PoTokenProviderImpl : PoTokenProvider {
     private var webPoTokenStreamingPot: String? = null
     private var webPoTokenGenerator: PoTokenGenerator? = null
 
+    /**
+     * Drop the cached WebView generator so the next mint recreates it from scratch.
+     * Used after the server rejects tokens from the current minter (SABR attestation).
+     */
+    fun invalidateWebClientPoToken() {
+        synchronized(WebPoTokenGenLock) {
+            webPoTokenGenerator?.let { Handler(Looper.getMainLooper()).post { it.close() } }
+            webPoTokenGenerator = null
+            webPoTokenVisitorData = null
+            webPoTokenStreamingPot = null
+        }
+    }
+
     override fun getWebClientPoToken(videoId: String): PoTokenResult? {
         if (!webViewSupported || webViewBadImpl) {
             return null
