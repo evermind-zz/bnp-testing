@@ -267,14 +267,28 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     }
 
     protected void initViewModel() {
-        searchViewModel = new ViewModelProvider(this, SearchViewModel.Companion
+        searchViewModel = new ViewModelProvider(this, createSearchViewModelFactory())
+                .get(SearchViewModel.class);
+    }
+
+    // Child dialogs restored before this fragment's onCreateView (which
+    // normally creates the ViewModel) cannot use the default ViewModel
+    // factory: SearchViewModel has no default constructor. They must pass
+    // this factory when obtaining the ViewModel from this fragment.
+    public ViewModelProvider.Factory createSearchViewModelFactory() {
+        if (userSelectedContentFilterList == null) {
+            userSelectedContentFilterList = new ArrayList<>();
+        }
+        if (userSelectedSortFilterList == null) {
+            userSelectedSortFilterList = new ArrayList<>();
+        }
+        return SearchViewModel.Companion
                 .getFactory(
                         requireContext(),
                         serviceId,
                         logicVariant,
                         userSelectedContentFilterList,
-                        userSelectedSortFilterList))
-                .get(SearchViewModel.class);
+                        userSelectedSortFilterList);
     }
 
     @Override

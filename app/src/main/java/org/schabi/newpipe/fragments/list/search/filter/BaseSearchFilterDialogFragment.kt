@@ -17,6 +17,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.ViewModelProvider
 import org.schabi.newpipe.R
 import org.schabi.newpipe.brave.feature.savesearchpresets.ui.PresetListDialogFragment
+import org.schabi.newpipe.fragments.list.search.SearchFragment
 import org.schabi.newpipe.fragments.list.search.SearchViewModel
 
 /**
@@ -54,21 +55,20 @@ abstract class BaseSearchFilterDialogFragment : DialogFragment() {
         container: ViewGroup?
     ): View?
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        // Make sure that the first parameter is pointing to instance of SearchFragment otherwise
-        // another SearchViewModel object will be created instead of the existing one used.
-        // -> the SearchViewModel is first instantiated in SearchFragment. Here we just use it.
-        searchViewModel =
-            ViewModelProvider(requireParentFragment()).get<SearchViewModel>(SearchViewModel::class.java)
-    }
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
+        // Resolve the shared SearchViewModel here, not in onCreate: on state
+        // restoration this dialog's onCreate runs before the parent
+        // SearchFragment created its ViewModel, and the default ViewModel
+        // factory cannot instantiate it (no default constructor).
+        val parentFragment = requireParentFragment() as SearchFragment
+        searchViewModel = ViewModelProvider(
+            parentFragment,
+            parentFragment.createSearchViewModelFactory()
+        ).get(SearchViewModel::class.java)
         val rootView = getRootView(inflater, container)
         createSearchFilterUi()
         return rootView
