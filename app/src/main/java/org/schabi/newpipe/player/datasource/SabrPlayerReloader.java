@@ -4,8 +4,8 @@ import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExt
 import com.github.bravepipeproject.sabr.SabrInfoReloader;
 import com.github.bravepipeproject.sabr.SabrStreamInfo;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import java.io.IOException;
 
 /**
@@ -21,8 +21,8 @@ final class SabrPlayerReloader implements SabrInfoReloader {
 
     @Nullable
     @Override
-    public SabrStreamInfo reload(@Nonnull final String videoId,
-                                 @Nonnull final String reloadToken)
+    public SabrStreamInfo reload(@NonNull final String videoId,
+                                 @NonNull final String reloadToken)
             throws IOException {
         try {
             return YoutubeStreamExtractor.fetchSabrInfoForReload(videoId, reloadToken);

@@ -22,8 +22,8 @@ import com.github.bravepipeproject.sabr.media.SabrMediaSegment;
 import com.github.bravepipeproject.sabr.media.SabrSelfInitializingSegment;
 import com.github.bravepipeproject.sabr.protocol.SabrStreamingResponseReader;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -63,7 +63,7 @@ final class SabrDownloader implements Runnable {
     private List<Target> targets;
     private boolean postLive;
 
-    SabrDownloader(@Nonnull final DownloadMission mission) {
+    SabrDownloader(@NonNull final DownloadMission mission) {
         this.mission = mission;
     }
 
@@ -107,8 +107,8 @@ final class SabrDownloader implements Runnable {
         session.setInfoReloader(new SabrInfoReloader() {
             @Nullable
             @Override
-            public SabrStreamInfo reload(@Nonnull final String videoId,
-                                         @Nonnull final String reloadToken) {
+            public SabrStreamInfo reload(@NonNull final String videoId,
+                                         @NonNull final String reloadToken) {
                 try {
                     return YoutubeStreamExtractor.fetchSabrInfoForReload(videoId, reloadToken);
                 } catch (final Exception e) {
@@ -131,7 +131,7 @@ final class SabrDownloader implements Runnable {
 
     //region Mission setup
 
-    @Nonnull
+    @NonNull
     private MissionRecoveryInfo[] validateRecoveryInfo() throws SabrDownloadException {
         final MissionRecoveryInfo[] recoveries = mission.recoveryInfo;
         if (recoveries == null || recoveries.length != mission.urls.length) {
@@ -147,8 +147,8 @@ final class SabrDownloader implements Runnable {
         return recoveries;
     }
 
-    @Nonnull
-    private SabrStreamInfo resolveInfo(@Nonnull final MissionRecoveryInfo[] recoveries)
+    @NonNull
+    private SabrStreamInfo resolveInfo(@NonNull final MissionRecoveryInfo[] recoveries)
             throws SabrDownloadException {
         for (final MissionRecoveryInfo recovery : recoveries) {
             if (recovery.getDeliveryMethodInfo() instanceof SabrStreamInfo) {
@@ -159,8 +159,8 @@ final class SabrDownloader implements Runnable {
                 "SABR download failed: missing SABR info in recovery info");
     }
 
-    @Nonnull
-    private SabrMissionState getOrCreateState(@Nonnull final SabrStreamInfo info) {
+    @NonNull
+    private SabrMissionState getOrCreateState(@NonNull final SabrStreamInfo info) {
         SabrMissionState existing = null;
         if (mission.braveArbitraryData instanceof SabrMissionState) {
             existing = (SabrMissionState) mission.braveArbitraryData;
@@ -176,9 +176,9 @@ final class SabrDownloader implements Runnable {
         return existing;
     }
 
-    @Nonnull
-    private List<Target> buildTargets(@Nonnull final SabrStreamInfo info,
-                                      @Nonnull final MissionRecoveryInfo[] recoveries)
+    @NonNull
+    private List<Target> buildTargets(@NonNull final SabrStreamInfo info,
+                                      @NonNull final MissionRecoveryInfo[] recoveries)
             throws SabrDownloadException {
         final File workDir = workDirectory();
         if (!workDir.exists() && !workDir.mkdirs()) {
@@ -202,9 +202,9 @@ final class SabrDownloader implements Runnable {
         return result;
     }
 
-    @Nonnull
-    private SabrFormat findAudioFormat(@Nonnull final SabrStreamInfo info,
-                                       @Nonnull final MissionRecoveryInfo recovery)
+    @NonNull
+    private SabrFormat findAudioFormat(@NonNull final SabrStreamInfo info,
+                                       @NonNull final MissionRecoveryInfo recovery)
             throws SabrDownloadException {
         for (final SabrFormat format : info.getFormats()) {
             if (format.isAudio() && format.isDrc() == recovery.isDrc()
@@ -218,9 +218,9 @@ final class SabrDownloader implements Runnable {
                 "SABR download failed: could not resolve audio itag " + recovery.getItag());
     }
 
-    @Nonnull
-    private SabrFormat findVideoFormat(@Nonnull final SabrStreamInfo info,
-                                       @Nonnull final MissionRecoveryInfo recovery)
+    @NonNull
+    private SabrFormat findVideoFormat(@NonNull final SabrStreamInfo info,
+                                       @NonNull final MissionRecoveryInfo recovery)
             throws SabrDownloadException {
         for (final SabrFormat format : info.getFormats()) {
             if (format.isVideo()
@@ -232,7 +232,7 @@ final class SabrDownloader implements Runnable {
                 "SABR download failed: could not resolve video itag " + recovery.getItag());
     }
 
-    private long expectedLength(@Nonnull final List<Target> targets) {
+    private long expectedLength(@NonNull final List<Target> targets) {
         long total = 0;
         for (final Target target : targets) {
             if (target.format.getContentLength() <= 0) {
@@ -268,7 +268,7 @@ final class SabrDownloader implements Runnable {
         return total;
     }
 
-    private void restoreTargets(@Nonnull final List<Target> targets)
+    private void restoreTargets(@NonNull final List<Target> targets)
             throws SabrDownloadException {
         for (final Target target : targets) {
             SabrMissionState.Resource checkpoint = null;
@@ -321,8 +321,8 @@ final class SabrDownloader implements Runnable {
 
     //region Segment download
 
-    private void prepareInitializations(@Nonnull final SabrRequestCoordinator coordinator,
-                                        @Nonnull final SabrSession session) throws Exception {
+    private void prepareInitializations(@NonNull final SabrRequestCoordinator coordinator,
+                                        @NonNull final SabrSession session) throws Exception {
         if (!postLive) {
             boolean allWritten = true;
             for (final Target target : targets) {
@@ -380,7 +380,7 @@ final class SabrDownloader implements Runnable {
         }
     }
 
-    private boolean installPostLiveTimelines(@Nonnull final SabrSession session) {
+    private boolean installPostLiveTimelines(@NonNull final SabrSession session) {
         boolean ok = true;
         for (final Target target : targets) {
             if (target.timeline != null) {
@@ -412,7 +412,7 @@ final class SabrDownloader implements Runnable {
         return ok;
     }
 
-    private void downloadSegments(@Nonnull final SabrRequestCoordinator coordinator)
+    private void downloadSegments(@NonNull final SabrRequestCoordinator coordinator)
             throws Exception {
         observeInitializations();
         int noProgressResponses = 0;
@@ -477,8 +477,8 @@ final class SabrDownloader implements Runnable {
         return playerTime == Long.MAX_VALUE ? 0 : playerTime;
     }
 
-    private void requestWithNetworkRetry(@Nonnull final SabrRequestCoordinator coordinator,
-                                         @Nonnull final SabrRequest request,
+    private void requestWithNetworkRetry(@NonNull final SabrRequestCoordinator coordinator,
+                                         @NonNull final SabrRequest request,
                                          @Nullable final java.util.function.BooleanSupplier progress)
             throws Exception {
         int attempts = 0;
@@ -511,7 +511,7 @@ final class SabrDownloader implements Runnable {
         }
     }
 
-    private static boolean isRetryableNetworkError(@Nonnull final IOException error) {
+    private static boolean isRetryableNetworkError(@NonNull final IOException error) {
         return error instanceof UnknownHostException
                 || error instanceof ConnectException
                 || error instanceof SocketTimeoutException
@@ -522,7 +522,7 @@ final class SabrDownloader implements Runnable {
 
     //region Segment writer
 
-    private void acceptSegment(@Nonnull final SabrMediaSegment segment)
+    private void acceptSegment(@NonNull final SabrMediaSegment segment)
             throws SabrProtocolException {
         final Target target = targetFor(segment);
         if (target == null) {
@@ -571,7 +571,7 @@ final class SabrDownloader implements Runnable {
     }
 
     @Nullable
-    private Target targetFor(@Nonnull final SabrMediaSegment segment) {
+    private Target targetFor(@NonNull final SabrMediaSegment segment) {
         for (final Target target : targets) {
             if (target.format.getItag() == segment.getHeader().getItag()
                     && (target.format.getXtags() == null
@@ -583,7 +583,7 @@ final class SabrDownloader implements Runnable {
         return null;
     }
 
-    private void writeInitialization(@Nonnull final Target target, @Nonnull final byte[] data)
+    private void writeInitialization(@NonNull final Target target, @NonNull final byte[] data)
             throws IOException, SabrProtocolException {
         if (target.initializationWritten) {
             return;
@@ -605,8 +605,8 @@ final class SabrDownloader implements Runnable {
         flushPending(target);
     }
 
-    private void writeInitializationDirect(@Nonnull final Target target,
-                                           @Nonnull final byte[] data) throws IOException {
+    private void writeInitializationDirect(@NonNull final Target target,
+                                           @NonNull final byte[] data) throws IOException {
         target.output().write(data);
         target.output().flush();
         target.initializationWritten = true;
@@ -614,7 +614,7 @@ final class SabrDownloader implements Runnable {
         reportBytes(target, data.length);
     }
 
-    private void flushPending(@Nonnull final Target target) throws IOException {
+    private void flushPending(@NonNull final Target target) throws IOException {
         if (!target.initializationWritten || target.timeline == null) {
             return;
         }
@@ -641,7 +641,7 @@ final class SabrDownloader implements Runnable {
         }
     }
 
-    private void reportBytes(@Nonnull final Target target, final long delta) {
+    private void reportBytes(@NonNull final Target target, final long delta) {
         if (delta <= 0) {
             return;
         }
@@ -653,7 +653,7 @@ final class SabrDownloader implements Runnable {
         mission.notifyProgress(delta);
     }
 
-    private void updateCheckpoint(@Nonnull final Target target) {
+    private void updateCheckpoint(@NonNull final Target target) {
         // Publish a fresh list copy (never mutate in place): the mission file may be
         // serialized concurrently by notifyProgress/writeThisToFileAsync.
         final java.util.List<SabrMissionState.Resource> updated =
@@ -766,7 +766,7 @@ final class SabrDownloader implements Runnable {
         }
     }
 
-    @Nonnull
+    @NonNull
     private String workDirectoryPath() {
         if (state != null && state.workDirPath != null) {
             return state.workDirPath;
@@ -778,7 +778,7 @@ final class SabrDownloader implements Runnable {
         return computed;
     }
 
-    @Nonnull
+    @NonNull
     private File workDirectory() {
         if (state != null && state.workDirPath != null) {
             return new File(state.workDirPath);
@@ -795,7 +795,7 @@ final class SabrDownloader implements Runnable {
         return new File(base, "sabr-downloader/" + missionId);
     }
 
-    @Nonnull
+    @NonNull
     private File spoolDir() {
         return new File(workDirectory(), "spool");
     }
@@ -808,7 +808,7 @@ final class SabrDownloader implements Runnable {
         deleteRecursively(new File(workDirPath));
     }
 
-    private static void deleteRecursively(@Nonnull final File file) {
+    private static void deleteRecursively(@NonNull final File file) {
         if (file.isDirectory()) {
             final File[] children = file.listFiles();
             if (children != null) {
@@ -821,7 +821,7 @@ final class SabrDownloader implements Runnable {
     }
 
     @Nullable
-    static byte[] mintPoToken(@Nonnull final String videoId) {
+    static byte[] mintPoToken(@NonNull final String videoId) {
         try {
             final PoTokenResult result =
                     PoTokenProviderImpl.INSTANCE.getWebClientPoToken(videoId);
@@ -837,18 +837,18 @@ final class SabrDownloader implements Runnable {
     }
 
     private static final class AttestationHandler implements SabrAttestationRetryHandler {
-        @Nonnull
+        @NonNull
         private final String videoId;
         private int retriesRemaining = 3;
 
-        AttestationHandler(@Nonnull final String videoId) {
+        AttestationHandler(@NonNull final String videoId) {
             this.videoId = videoId;
         }
 
         @Override
         public synchronized void prepareRetry(
-                @Nonnull final SabrSession session,
-                @Nonnull final SabrAttestationException rejectedTokenError)
+                @NonNull final SabrSession session,
+                @NonNull final SabrAttestationException rejectedTokenError)
                 throws SabrAttestationException {
             if (retriesRemaining == 0) {
                 PoTokenProviderImpl.INSTANCE.invalidateWebClientPoToken();
@@ -873,15 +873,15 @@ final class SabrDownloader implements Runnable {
     }
 
     private final class Target {
-        @Nonnull
+        @NonNull
         private final int index;
-        @Nonnull
+        @NonNull
         private final SabrFormat format;
-        @Nonnull
+        @NonNull
         private final File file;
         @Nullable
         private FileOutputStream output;
-        @Nonnull
+        @NonNull
         private final TreeMap<Integer, SabrMediaSegment> pending =
                 new TreeMap<Integer, SabrMediaSegment>();
         private int nextWriteSequence = 1;
@@ -892,14 +892,14 @@ final class SabrDownloader implements Runnable {
         @Nullable
         private SabrFormatTimeline timeline;
 
-        Target(final int index, @Nonnull final SabrFormat format, @Nonnull final File file)
+        Target(final int index, @NonNull final SabrFormat format, @NonNull final File file)
                 throws SabrDownloadException {
             this.index = index;
             this.format = format;
             this.file = file;
         }
 
-        @Nonnull
+        @NonNull
         FileOutputStream output() throws SabrDownloadException {
             if (output == null) {
                 try {
