@@ -2,7 +2,7 @@ package us.shandian.giga.get;
 
 import com.github.bravepipeproject.sabr.SabrStreamInfo;
 
-import javax.annotation.Nullable;
+import androidx.annotation.Nullable;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
